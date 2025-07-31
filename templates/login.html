@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Login</title>
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
+  <body>
+    <div class="login-container">
+      <h2>Login</h2>
+      <input type="text" id="username" placeholder="Username" required />
+      <input type="password" id="password" placeholder="Password" required />
+      <button onclick="login()">Login</button>
+      <p id="message"></p>
+    </div>
+
+    <script>
+      async function login() {
+        const username = document.getElementById("username").value;
+        const password = document.getElementById("password").value;
+
+        const response = await fetch("/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password }),
+        });
+
+        const result = await response.json();
+        const msg = document.getElementById("message");
+
+        if (response.ok) {
+          console.log("JWT Token:", result.token);
+          // Optionally store token
+          localStorage.setItem("jwtToken", result.token);
+
+          // Redirect to dashboard
+          window.location.href = "/dashboard";
+        } else {
+          msg.style.color = "red";
+          msg.textContent = result.message || "Login failed.";
+        }
+      }
+    </script>
+  </body>
+</html>

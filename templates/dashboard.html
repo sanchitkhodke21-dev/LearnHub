@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>User Dashboard</title>
+   <link rel="stylesheet" href="{{ url_for('static', filename='style2.css') }}">
+  
+</head>
+<body>
+
+  <nav>
+    <div class="navbar">
+      <div class="profile">
+        <img src="{{ url_for('static', filename='pimg.png') }}" alt="Profile Photo">
+        <span class="profile-name">John Doe</span>
+        <span class="dropdown-toggle" onclick="toggleDropdown()">▼</span>
+    </div>
+
+      </div>
+      <div id="dropdownMenu" class="dropdown">
+        <a href="#" >Profile</a>
+        <a href="#" >Settings</a>
+        <a href="#" >Help</a>
+        <a href="#" onclick="logout()">Logout</a>
+      </div>
+    </div>
+  </nav>
+
+  <script>
+  function toggleDropdown() {
+    document.getElementById("dropdownMenu").classList.toggle("show");
+  }
+
+  function logout() {
+    alert("Logging out...");
+    // Optional: clear JWT token if you stored it
+  localStorage.removeItem("jwtToken");
+
+  // Redirect to login page (root "/")
+  window.location.href = "/";
+  }
+
+  // Close dropdown when clicked outside
+  window.onclick = function(event) {
+    if (!event.target.closest('.profile')) {
+      document.getElementById("dropdownMenu").classList.remove("show");
+    }
+  };
+</script>
+
+
+</body>
+</html>
