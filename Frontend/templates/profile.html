@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Edit Profile</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style3.css') }}">
+  <style>
+    .card {
+      width: 400px;
+      margin: 50px auto;
+      background: #fff;
+      border-radius: 10px;
+      padding: 20px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.1);
+    }
+
+    .profile-pic-container {
+      position: relative;
+      width: 120px;
+      height: 120px;
+      margin: 0 auto 20px;
+    }
+
+    .profile-pic-container img {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 3px solid #007bff;
+    }
+
+    /* Hidden file input */
+    #img-upload {
+      display: none;
+    }
+
+    /* Edit Icon */
+    .edit-icon {
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      background: #007bff;
+      color: #fff;
+      font-size: 14px;
+      padding: 6px;
+      border-radius: 50%;
+      cursor: pointer;
+      border: 2px solid #fff;
+    }
+
+    label {
+      display: block;
+      margin-top: 10px;
+      font-weight: bold;
+    }
+
+    input {
+      width: 100%;
+      padding: 8px;
+      margin-top: 5px;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+    }
+
+    button {
+      margin-top: 20px;
+      padding: 10px;
+      width: 100%;
+      border: none;
+      border-radius: 5px;
+      background: #007bff;
+      color: white;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #0056b3;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Profile</h2>
+
+    <!-- Profile photo display with edit icon -->
+    <div class="profile-pic-container">
+      {% if user.profile_photo %}
+        <img id="profile-pic" src="{{ url_for('static', filename='uploads/' ~ user.profile_photo) }}" alt="Profile Photo">
+      {% else %}
+        <img id="profile-pic" src="{{ url_for('static', filename='pimg.png') }}" alt="Default Photo">
+      {% endif %}
+
+      <!-- Hidden file input + clickable icon -->
+      <label for="img-upload" class="edit-icon">✏️</label>
+      <input type="file" id="img-upload" name="profile_photo" accept="image/*">
+    </div>
+
+    <form method="POST" action="{{ url_for('update_profile') }}" enctype="multipart/form-data">
+      <label for="name">Name</label>
+      <input type="text" id="name" name="name" value="{{ user.name }}" required>
+
+      <label for="email">Email</label>
+      <input type="email" id="email" name="email" value="{{ user.email }}">
+
+      <label for="phone">Phone</label>
+      <input type="text" id="phone" name="phone" value="{{ user.phone }}">
+
+      <label for="country">Country</label>
+      <input type="text" id="country" name="country" value="{{ user.country }}">
+
+      <button type="submit">Update Profile</button>
+    </form>
+  </div>
+
+  <script>
+    // Live preview of profile photo
+    const imgUpload = document.getElementById('img-upload');
+    const profilePic = document.getElementById('profile-pic');
+
+    imgUpload.addEventListener('change', function () {
+      const file = this.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          profilePic.src = e.target.result;
+        }
+        reader.readAsDataURL(file);
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+ body {
+      margin: 0;
+      font-family: "Segoe UI", sans-serif;
+      background: #007b8f;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 20px;
+      width: 380px;
+      box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+    }
+
+    .top-section {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .profile-pic-container {
+      position: relative;
+      width: 60px;
+      height: 60px;
+    }
+
+    .profile-pic-container img {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      object-fit: cover;
+    }
+
+    .edit-icon {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      background: #007b8f;
+      color: white;
+      font-size: 12px;
+      padding: 2px 6px;
+      border-radius: 50%;
+      cursor: pointer;
+    }
+
+    .user-info h3,
+    .user-info p {
+      margin: 0;
+      line-height: 1.4;
+    }
+
+    .close {
+      font-size: 20px;
+      cursor: pointer;
+      color: #333;
+    }
+
+    .details {
+      margin-top: 20px;
+    }
+
+    .details label {
+      display: block;
+      margin-bottom: 12px;
+      font-size: 14px;
+    }
+
+    .details input {
+      width: 100%;
+      padding: 8px;
+      margin-top: 4px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      box-sizing: border-box;
+    }
+
+    button {
+      width: 100%;
+      background-color: #007bff;
+      color: white;
+      border: none;
+      padding: 10px;
+      border-radius: 6px;
+      margin-top: 15px;
+      cursor: pointer;
+      font-weight: 500;
+    }
