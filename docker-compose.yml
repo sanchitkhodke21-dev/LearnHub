@@ -1,0 +1,20 @@
+version: '3.8'
+
+services:
+  web:
+    build: .
+    ports:
+      - "5000:5000"
+    depends_on:
+      - db
+    environment:
+      - 150.241.244.115=postgres://lmsusr:M9Ho44Rj55Jw@db:5432/lmsdb
+
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: lmsusr
+      POSTGRES_PASSWORD: M9Ho44Rj55J
+      POSTGRES_DB: lmsdb
+    ports:
+      - "5432:5432"
