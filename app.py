@@ -3,9 +3,8 @@ from flask_sqlalchemy import SQLAlchemy
 from flask_bcrypt import Bcrypt
 from werkzeug.utils import secure_filename
 import os
-from flask import Flask, render_template
 
-# tell Flask where to find templates & static
+# Initialize Flask app and specify templates/static folders
 app = Flask(
     __name__,
     template_folder=os.path.join(os.path.dirname(__file__), "Frontend/templates"),
@@ -14,39 +13,44 @@ app = Flask(
 
 app.secret_key = "your_secret_key"
 
-# PostgreSQL connection
+# PostgreSQL configuration
 app.config['SQLALCHEMY_DATABASE_URI'] = "postgresql+psycopg2://lmsusr:M9Ho44Rj55Jw@150.241.244.115:5432/lmsdb"
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
-# Folder to store uploaded profile photos (inside static/uploads)
+# Folder to store uploaded profile photos
 UPLOAD_FOLDER = os.path.join(app.static_folder, "uploads")
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
+# Initialize extensions
 db = SQLAlchemy(app)
 bcrypt = Bcrypt(app)
 
-# Users table
+# ----------------- User Model ----------------- #
 class User(db.Model):
     __tablename__ = "users"
+
     id = db.Column(db.Integer, primary_key=True)
-    username = db.Column(db.String(100), unique=True, nullable=False)
-    name = db.Column(db.String(150))
-    email = db.Column(db.String(150), unique=True)
+    username = db.Column(db.String(50), unique=True, nullable=False)
+    name = db.Column(db.String(50))
+    email = db.Column(db.String(100), unique=True, nullable=False)
     phone = db.Column(db.String(20))
     country = db.Column(db.String(50))
-    profile_photo = db.Column(db.String(255))
     password = db.Column(db.String(200), nullable=False)
-    created_at = db.Column(db.DateTime, server_default=db.func.now())
+    role = db.Column(db.String(20), nullable=False, default='user')  # admin/teacher/student
+    profile_photo = db.Column(db.String(100))
 
+# Create tables if they don't exist
+with app.app_context():
+    db.create_all()
 
-# ---------------- Routes ---------------- #
+# ----------------- Routes ----------------- #
 
 @app.route("/")
 def home():
     return render_template("auth.html")
 
-# Signup
+# Signup route
 @app.route("/signup", methods=["GET", "POST"])
 def signup():
     if request.method == "POST":
@@ -56,6 +60,7 @@ def signup():
         phone = request.form.get("phone")
         country = request.form.get("country")
         password = request.form.get("password")
+        role = request.form.get("role", "user")  # default to 'user' if not selected
 
         # Encrypt password
         hashed_password = bcrypt.generate_password_hash(password).decode("utf-8")
@@ -76,21 +81,20 @@ def signup():
             email=email,
             phone=phone,
             country=country,
-            profile_photo=profile_photo_filename,
             password=hashed_password,
+            role=role,
+            profile_photo=profile_photo_filename
         )
 
         db.session.add(new_user)
         db.session.commit()
 
-        # Store username in session and redirect
         session["username"] = username
         return redirect(url_for("dashboard"))
 
     return render_template("signup.html")
 
-
-# Login
+# Login route
 @app.route("/login", methods=["POST"])
 def login():
     username = request.form["username"]
@@ -102,8 +106,7 @@ def login():
         return redirect(url_for("dashboard"))
     return "Invalid username or password", 401
 
-
-# Dashboard
+# Dashboard route
 @app.route("/dashboard")
 def dashboard():
     if "username" not in session:
@@ -111,7 +114,6 @@ def dashboard():
 
     user = User.query.filter_by(username=session["username"]).first()
     return render_template("dashboard.html", user=user)
-
 
 # Profile page
 @app.route("/profile")
@@ -125,7 +127,6 @@ def profile():
 
     return render_template("profile.html", user=user)
 
-
 # Update profile
 @app.route("/update_profile", methods=["POST"])
 def update_profile():
@@ -136,7 +137,7 @@ def update_profile():
     if not user:
         return redirect(url_for("home"))
 
-    # Update text fields
+    # Update fields
     user.name = request.form.get("name")
     user.email = request.form.get("email")
     user.phone = request.form.get("phone")
@@ -153,15 +154,12 @@ def update_profile():
     db.session.commit()
     return redirect(url_for("profile"))
 
-
-# Logout
+# Logout route
 @app.route("/logout")
 def logout():
     session.pop("username", None)
     return redirect(url_for("home"))
 
-
 # Run server
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000, debug=True)
-
