@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Courses</title>
+  <style>
+    body {
+      font-family: 'Poppins', sans-serif;
+      background: #f4f6f9;
+      margin: 0;
+      padding: 40px;
+    }
+
+    h1 {
+      text-align: center;
+      color: #333;
+      font-weight: 600;
+      margin-bottom: 30px;
+    }
+
+    .add-course-btn {
+      display: block;
+      width: fit-content;
+      margin: 0 auto 30px;
+      padding: 10px 18px;
+      background: #007bff;
+      color: white;
+      text-decoration: none;
+      border-radius: 8px;
+      font-weight: bold;
+      transition: 0.3s;
+    }
+
+    .add-course-btn:hover {
+      background: #0056b3;
+    }
+
+    .courses-container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+      justify-content: center;
+    }
+
+    .course-card {
+      background: #fff;
+      border-radius: 12px;
+      width: 260px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+      padding: 20px;
+      transition: all 0.3s ease;
+      position: relative;
+    }
+
+    .course-card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
+    }
+
+    .course-card h2 {
+      color: #007bff;
+      font-size: 20px;
+      margin-bottom: 10px;
+    }
+
+    .course-card p {
+      font-size: 14px;
+      color: #555;
+      margin-bottom: 15px;
+    }
+
+    .icon-buttons {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      display: flex;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 18px;
+      color: #666;
+      transition: 0.3s;
+    }
+
+    .icon-btn:hover {
+      color: #007bff;
+    }
+
+    .no-courses {
+      text-align: center;
+      color: #888;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+  <h1>📚 My Courses</h1>
+
+  <a href="{{ url_for('add_course') }}" class="add-course-btn">+ Add New Course</a>
+
+  <div class="courses-container">
+    {% for c in courses %}
+      <div class="course-card">
+        <div class="icon-buttons">
+          <button class="icon-btn" title="Edit">&#9998;</button> <!-- ✏️ -->
+          <button class="icon-btn" title="Delete">&#128465;</button> <!-- 🗑️ -->
+        </div>
+        <h2>{{ c.title }}</h2>
+        <p>{{ c.description or "No description available." }}</p>
+      </div>
+    {% else %}
+      <p class="no-courses">No courses yet. Create your first one!</p>
+    {% endfor %}
+  </div>
+</body>
+</html>

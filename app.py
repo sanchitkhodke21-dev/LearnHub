@@ -4,13 +4,12 @@ from flask_bcrypt import Bcrypt
 from werkzeug.utils import secure_filename
 import os
 
-# Initialize Flask app and specify templates/static folders
+# ------------------- Flask Setup ------------------- #
 app = Flask(
     __name__,
     template_folder=os.path.join(os.path.dirname(__file__), "Frontend/templates"),
     static_folder=os.path.join(os.path.dirname(__file__), "Frontend/static")
 )
-
 app.secret_key = "your_secret_key"
 
 # PostgreSQL configuration
@@ -26,7 +25,7 @@ os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 db = SQLAlchemy(app)
 bcrypt = Bcrypt(app)
 
-# ----------------- User Model ----------------- #
+# ------------------- Database Models ------------------- #
 class User(db.Model):
     __tablename__ = "users"
 
@@ -37,20 +36,45 @@ class User(db.Model):
     phone = db.Column(db.String(20))
     country = db.Column(db.String(50))
     password = db.Column(db.String(200), nullable=False)
-    role = db.Column(db.String(20), nullable=False, default='user')  # admin/teacher/student
+    role = db.Column(db.String(20), nullable=False, default='student')  # admin/teacher/student
     profile_photo = db.Column(db.String(100))
 
-# Create tables if they don't exist
+
+# Course model
+class Course(db.Model):
+    __tablename__ = "courses"
+
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(120), nullable=False)
+    description = db.Column(db.Text, nullable=True)
+    image_filename = db.Column(db.String(100), default="default_course.jpg")
+    created_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    created_at = db.Column(db.DateTime, default=db.func.current_timestamp())
+
+    # ✅ Define relationship here (backref creates reverse link automatically)
+    lessons = db.relationship("Lesson", backref="course", lazy=True, cascade="all, delete")
+
+
+# Lesson model
+class Lesson(db.Model):
+    __tablename__ = "lessons"
+
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(120), nullable=False)
+    content = db.Column(db.Text, nullable=False)
+    course_id = db.Column(db.Integer, db.ForeignKey("courses.id", ondelete="CASCADE"), nullable=False)
+
+# ------------------- Create tables ------------------- #
 with app.app_context():
     db.create_all()
 
-# ----------------- Routes ----------------- #
-
+# ------------------- Routes ------------------- #
 @app.route("/")
 def home():
     return render_template("auth.html")
 
-# Signup route
+
+# ------------------- Signup ------------------- #
 @app.route("/signup", methods=["GET", "POST"])
 def signup():
     if request.method == "POST":
@@ -60,21 +84,26 @@ def signup():
         phone = request.form.get("phone")
         country = request.form.get("country")
         password = request.form.get("password")
-        role = request.form.get("role", "user")  # default to 'user' if not selected
+        role = request.form.get("role", "student")
 
-        # Encrypt password
         hashed_password = bcrypt.generate_password_hash(password).decode("utf-8")
 
-        # Handle profile photo upload
-        profile_photo_filename = None
+        # ✅ Check if username or email already exists
+        existing_user = User.query.filter(
+            (User.username == username) | (User.email == email)
+        ).first()
+        if existing_user:
+            return "Username or Email already exists! Please choose another.", 400
+
+        # ✅ Handle profile photo upload
+        profile_photo_filename = "default.jpg"
         if "profile_photo" in request.files:
             file = request.files["profile_photo"]
-            if file.filename != "":
+            if file and file.filename.strip() != "":
                 filename = secure_filename(file.filename)
                 file.save(os.path.join(app.config["UPLOAD_FOLDER"], filename))
                 profile_photo_filename = filename
 
-        # Create new user
         new_user = User(
             username=username,
             name=name,
@@ -94,7 +123,8 @@ def signup():
 
     return render_template("signup.html")
 
-# Login route
+
+# ------------------- Login ------------------- #
 @app.route("/login", methods=["POST"])
 def login():
     username = request.form["username"]
@@ -106,16 +136,25 @@ def login():
         return redirect(url_for("dashboard"))
     return "Invalid username or password", 401
 
-# Dashboard route
+
+# ------------------- Dashboard ------------------- #
 @app.route("/dashboard")
 def dashboard():
     if "username" not in session:
-        return redirect(url_for("home"))
+        return redirect(url_for("login"))
 
     user = User.query.filter_by(username=session["username"]).first()
-    return render_template("dashboard.html", user=user)
+    if not user:
+        return redirect(url_for("login"))
 
-# Profile page
+    if user.role == "admin":
+        return render_template("admin_dashboard.html", user=user)
+    elif user.role == "teacher":
+        return redirect(url_for("teacher_dashboard"))  # <-- redirect here
+    else:
+        return render_template("student_dashboard.html", user=user)
+
+# ------------------- Profile ------------------- #
 @app.route("/profile")
 def profile():
     if "username" not in session:
@@ -123,11 +162,11 @@ def profile():
 
     user = User.query.filter_by(username=session["username"]).first()
     if not user:
-        return "User not found in database", 404
+        return "User not found", 404
 
     return render_template("profile.html", user=user)
 
-# Update profile
+
 @app.route("/update_profile", methods=["POST"])
 def update_profile():
     if "username" not in session:
@@ -137,29 +176,224 @@ def update_profile():
     if not user:
         return redirect(url_for("home"))
 
-    # Update fields
+    # Update text fields
     user.name = request.form.get("name")
     user.email = request.form.get("email")
     user.phone = request.form.get("phone")
     user.country = request.form.get("country")
 
-    # Handle profile photo upload
+    # Update photo
     if "profile_photo" in request.files:
         file = request.files["profile_photo"]
         if file and file.filename != "":
             filename = secure_filename(file.filename)
             file.save(os.path.join(app.config["UPLOAD_FOLDER"], filename))
-            user.profile_photo = filename  # save new filename in DB
+            user.profile_photo = filename
 
     db.session.commit()
     return redirect(url_for("profile"))
 
-# Logout route
+@app.route("/remove_profile_photo", methods=["POST"])
+def remove_profile_photo():
+    if "username" not in session:
+        return redirect(url_for("home"))
+
+    user = User.query.filter_by(username=session["username"]).first()
+    if not user:
+        return redirect(url_for("home"))
+
+    # Delete current photo file if not default
+    if user.profile_photo and user.profile_photo != "default.jpg":
+        photo_path = os.path.join(app.config["UPLOAD_FOLDER"], user.profile_photo)
+        if os.path.exists(photo_path):
+            os.remove(photo_path)
+
+    # Set profile back to default
+    user.profile_photo = "default.jpg"
+    db.session.commit()
+
+    return redirect(url_for("profile"))
+
+
+# ------------------- Logout ------------------- #
 @app.route("/logout")
 def logout():
     session.pop("username", None)
     return redirect(url_for("home"))
 
-# Run server
+
+# ------------------- Teacher Dashboard ------------------- #
+@app.route("/teacher/dashboard")
+def teacher_dashboard():
+    if "username" not in session:
+        return redirect(url_for("login"))
+
+    user = User.query.filter_by(username=session["username"]).first()
+    if not user or user.role != "teacher":
+        return redirect(url_for("login"))
+
+    # ✅ Fetch courses from database every time
+    courses = Course.query.filter_by(created_by=user.id).all()
+
+    return render_template("teacher_dashboard.html", user=user, courses=courses)
+
+
+
+@app.route('/teacher/add_course', methods=['GET', 'POST'])
+def add_course():
+    if "username" not in session:
+        return redirect(url_for("login"))
+
+    user = User.query.filter_by(username=session["username"]).first()
+    if user.role != "teacher":
+        return "Unauthorized", 403
+
+    if request.method == 'POST':
+        title = request.form['title']
+        description = request.form['description']
+
+        image_filename = "default_course.jpg"
+        if "course_image" in request.files:
+            image_file = request.files['course_image']
+            if image_file and image_file.filename.strip() != "":
+                filename = secure_filename(image_file.filename)
+                image_path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+                image_file.save(image_path)
+                image_filename = filename
+
+        new_course = Course(
+            title=title,
+            description=description,
+            image_filename=image_filename,
+            created_by=user.id
+        )
+        db.session.add(new_course)
+        db.session.commit()
+
+        return redirect(url_for('teacher_dashboard'))
+
+
+    return render_template('add_course.html', user=user)
+
+
+
+
+@app.route("/teacher/edit_course/<int:id>", methods=["GET", "POST"])
+def edit_course(id):
+    if "username" not in session:
+        return redirect(url_for("login"))
+
+    course = Course.query.get_or_404(id)
+    user = User.query.filter_by(username=session["username"]).first()
+
+    if user.id != course.created_by:
+        return "Unauthorized", 403
+
+    if request.method == "POST":
+        course.title = request.form.get("title")
+        course.description = request.form.get("description")
+        db.session.commit()
+        return redirect(url_for("teacher_dashboard"))
+
+    return render_template("edit_course.html", course=course, user=user)
+
+
+
+@app.route("/teacher/delete_course/<int:id>")
+def delete_course(id):
+    if "username" not in session:
+        return redirect(url_for("login"))
+
+    course = Course.query.get_or_404(id)
+    user = User.query.filter_by(username=session["username"]).first()
+
+    if user.id != course.created_by:
+        return "Unauthorized", 403
+
+    db.session.delete(course)
+    db.session.commit()
+    return redirect(url_for("teacher_dashboard"))
+
+# Add Lesson to a Course
+@app.route("/teacher/course/<int:course_id>/add_lesson", methods=["GET", "POST"])
+def add_lesson(course_id):
+    if "username" not in session:
+        return redirect(url_for("login"))
+
+    user = User.query.filter_by(username=session["username"]).first()
+    course = Course.query.get_or_404(course_id)
+
+    if course.created_by != user.id:
+        return "Unauthorized", 403
+
+    if request.method == "POST":
+        title = request.form.get("title")
+        content = request.form.get("content")
+        new_lesson = Lesson(title=title, content=content, course_id=course.id)
+        db.session.add(new_lesson)
+        db.session.commit()
+        return redirect(url_for("view_course_lessons", course_id=course.id))
+
+    return render_template("add_lesson.html", course=course, user=user)
+
+
+# View Lessons of a Course
+@app.route("/teacher/course/<int:course_id>/lessons")
+def view_course_lessons(course_id):
+    if "username" not in session:
+        return redirect(url_for("login"))
+
+    user = User.query.filter_by(username=session["username"]).first()
+    course = Course.query.get_or_404(course_id)
+
+    # Ensure the teacher owns this course
+    if user.role != "teacher" or course.created_by != user.id:
+        return "Unauthorized", 403
+
+    lessons = Lesson.query.filter_by(course_id=course.id).all()
+    return render_template("teacher_course_lessons.html", course=course, lessons=lessons, user=user)
+
+
+# Edit Lesson
+@app.route("/teacher/edit_lesson/<int:lesson_id>", methods=["GET", "POST"])
+def edit_lesson(lesson_id):
+    if "username" not in session:
+        return redirect(url_for("login"))
+
+    lesson = Lesson.query.get_or_404(lesson_id)
+    user = User.query.filter_by(username=session["username"]).first()
+    course = lesson.course
+
+    if course.created_by != user.id:
+        return "Unauthorized", 403
+
+    if request.method == "POST":
+        lesson.title = request.form.get("title")
+        lesson.content = request.form.get("content")
+        db.session.commit()
+        return redirect(url_for("view_course_lessons", course_id=course.id))
+
+    return render_template("edit_lesson.html", lesson=lesson, course=course, user=user)
+
+
+# Delete Lesson
+@app.route("/teacher/delete_lesson/<int:lesson_id>")
+def delete_lesson(lesson_id):
+    if "username" not in session:
+        return redirect(url_for("login"))
+
+    lesson = Lesson.query.get_or_404(lesson_id)
+    user = User.query.filter_by(username=session["username"]).first()
+    course = lesson.course
+
+    if course.created_by != user.id:
+        return "Unauthorized", 403
+
+    db.session.delete(lesson)
+    db.session.commit()
+    return redirect(url_for("view_course_lessons", course_id=course.id))
+
+
+# ------------------- Run Server ------------------- #
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=5000, debug=True)

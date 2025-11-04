@@ -3,58 +3,146 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Edit Profile</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='profile.css') }}">
+  <title>Profile</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='profilepage.css') }}">
+  <style>
+    body {
+      font-family: 'Poppins', sans-serif;
+      background-color: #7dcbf8;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+    }
+
+    .card {
+      background: white;
+      padding: 30px;
+      border-radius: 15px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+      width: 380px;
+      text-align: center;
+    }
+
+    .profile-pic-container {
+      position: relative;
+      display: inline-block;
+    }
+
+    .profile-pic {
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 3px solid #3b82f6;
+    }
+
+    .edit-btn {
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      background: #3b82f6;
+      color: white;
+      border: none;
+      border-radius: 50%;
+      width: 35px;
+      height: 35px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    .info {
+      text-align: left;
+      margin-top: 20px;
+    }
+
+    .info label {
+      font-weight: bold;
+    }
+
+    .info input {
+      width: 100%;
+      padding: 8px;
+      margin-top: 5px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+    }
+
+
+    button.save-btn {
+      margin-top: 15px;
+      background: #3b82f6;
+      color: white;
+      border: none;
+      padding: 10px 15px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    button.save-btn:hover {
+      background: #2563eb;
+    }
+  </style>
 </head>
 <body>
   <div class="card">
     <h2>Profile</h2>
 
-    <!-- Profile photo display with edit icon -->
-    <div class="profile-pic-container">
-      {% if user.profile_photo %}
-        <img id="profile-pic" src="{{ url_for('static', filename='uploads/' ~ user.profile_photo) }}" alt="Profile Photo">
-      {% else %}
-        <img id="profile-pic" src="{{ url_for('static', filename='pimg.png') }}" alt="Default Photo">
-      {% endif %}
+    <form action="{{ url_for('update_profile') }}" method="POST" enctype="multipart/form-data">
+      <div class="profile-pic-container">
+        <img
+         src="{{ url_for('static', filename='uploads/' + (user.profile_photo if user.profile_photo else 'default.jpg')) }}"
+          alt="Profile Photo"
+          class="profile-pic"
+          id="profileImage"
+        />
+        <button type="button" class="edit-btn" onclick="document.getElementById('profilePhotoInput').click()">
+          <i class="fa fa-camera">✏</i>
+        </button>
+        <input type="file" id="profilePhotoInput" name="profile_photo" accept="image/*" onchange="previewImage(event)">
+      </div>
 
-      <!-- Hidden file input + clickable icon -->
-      <label for="img-upload" class="edit-icon">✏️</label>
-      <input type="file" id="img-upload" name="profile_photo" accept="image/*">
-    </div>
+      <form action="{{ url_for('remove_profile_photo') }}" method="POST" style="margin-top: 10px;">
+  <button type="submit" class="save-btn" style="background-color: #ef4444;">Remove Photo</button>
+</form>
 
-    <form method="POST" action="{{ url_for('update_profile') }}" enctype="multipart/form-data">
-      <label for="name">Name</label>
-      <input type="text" id="name" name="name" value="{{ user.name }}" required>
 
-      <label for="email">Email</label>
-      <input type="email" id="email" name="email" value="{{ user.email }}">
+      <div class="info">
+        <label>Name</label>
+        <input type="text" name="name" value="{{ user.name }}">
 
-      <label for="phone">Phone</label>
-      <input type="text" id="phone" name="phone" value="{{ user.phone }}">
+        <label>Email</label>
+        <input type="email" name="email" value="{{ user.email }}">
 
-      <label for="country">Country</label>
-      <input type="text" id="country" name="country" value="{{ user.country }}">
+        <label>Phone</label>
+        <input type="text" name="phone" value="{{ user.phone }}">
 
-      <button type="submit">Update Profile</button>
+        <label>Country</label>
+        <input type="text" name="country" value="{{ user.country }}">
+      </div>
+
+      <button type="submit" class="save-btn">Save Changes</button>
     </form>
   </div>
 
   <script>
-    // Live preview of profile photo
-    const imgUpload = document.getElementById('img-upload');
-    const profilePic = document.getElementById('profile-pic');
-
-    imgUpload.addEventListener('change', function () {
-      const file = this.files[0];
+    function previewImage(event) {
+      const file = event.target.files[0];
       if (file) {
         const reader = new FileReader();
         reader.onload = function(e) {
-          profilePic.src = e.target.result;
-        }
+          document.getElementById('profileImage').src = e.target.result;
+        };
         reader.readAsDataURL(file);
       }
-    });
+    }
   </script>
 </body>
 </html>

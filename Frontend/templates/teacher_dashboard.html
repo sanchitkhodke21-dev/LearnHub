@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Teacher Dashboard</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+
+  <style>
+    body {
+      margin: 0;
+      font-family: "Poppins", sans-serif;
+      background-color: #f9fafc;
+      color: #1f2937;
+      display: flex;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      background-color: #0f172a;
+      color: white;
+      width: 230px;
+      min-height: 100vh;
+      padding: 20px;
+      position: fixed;
+      left: 0;
+      top: 0;
+    }
+
+    .logo {
+      font-size: 24px;
+      margin-bottom: 30px;
+      text-align: center;
+    }
+
+    .sidebar ul {
+      list-style: none;
+      padding: 0;
+    }
+
+    .sidebar ul li {
+      margin: 20px 0;
+    }
+
+    .sidebar ul li a {
+      color: #cbd5e1;
+      text-decoration: none;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 15px;
+      border-radius: 8px;
+      transition: 0.3s;
+    }
+
+    .sidebar ul li a.active,
+    .sidebar ul li a:hover {
+      background-color: #1e293b;
+      color: white;
+    }
+
+    /* Navbar */
+    .top-navbar {
+      position: fixed;
+      top: 0;
+      left: 270px;
+      width: calc(100% - 305px);
+      height: 70px;
+      background-color: #0b1120;
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 30px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+      z-index: 1000;
+    }
+
+    .navbar-left h2 {
+      font-size: 18px;
+      margin: 0;
+    }
+
+    .navbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .user-role {
+      font-size: 15px;
+      color: #e2e8f0;
+    }
+
+    .profile-pic {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 2px solid #3b82f6;
+      object-fit: cover;
+      cursor: pointer;
+    }
+
+    /* Main content */
+    .main-content {
+      margin-left: 250px;
+      margin-top: 70px;
+      padding: 30px;
+      width: calc(100% - 230px);
+      box-sizing: border-box;
+    }
+
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 20px;
+      margin-bottom: 20px;
+    }
+
+    .add-btn {
+      background-color: #3b82f6;
+      color: white;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 6px;
+      font-size: 15px;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+
+    .add-btn:hover {
+      background-color: #2563eb;
+    }
+
+    /* Course Grid */
+    .course-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 25px;
+    }
+
+    .course-card {
+      background-color: white;
+      border-radius: 12px;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+      transition: 0.3s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .course-card:hover {
+      transform: translateY(-5px);
+    }
+
+    .course-image {
+      width: 100%;
+      height: 130px;
+      object-fit: cover;
+      border-top-left-radius: 12px;
+      border-top-right-radius: 12px;
+    }
+
+    .course-info {
+      padding: 15px;
+    }
+
+    .course-info h3 {
+      margin: 0;
+      font-size: 18px;
+      color: #111827;
+    }
+
+    .course-info p {
+      color: #6b7280;
+      font-size: 14px;
+      margin-top: 5px;
+    }
+
+    .actions {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      display: flex;
+      gap: 10px;
+      background-color: rgba(255,255,255,0.8);
+      padding: 5px 8px;
+      border-radius: 8px;
+    }
+
+    .actions i {
+      color: #374151;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+
+    .actions i:hover {
+      color: #2563eb;
+    }
+
+    .no-course {
+      text-align: center;
+      color: #6b7280;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+
+<body>
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <h2 class="logo">EduLearn</h2>
+    <ul>
+      <li><a href="{{ url_for('teacher_dashboard') }}"><i class="fa-solid fa-book"></i> My Courses</a></li>
+      <li><a href="{{ url_for('add_course') }}"><i class="fa-solid fa-plus"></i> Add Course</a></li>
+      <li><a href="{{ url_for('profile') }}"><i class="fa-solid fa-gear"></i> Settings</a></li>
+      <li><a href="{{ url_for('logout') }}"><i class="fa-solid fa-right-from-bracket"></i> Logout</a></li>
+    </ul>
+  </div>
+
+  <!-- Navbar -->
+  <nav class="top-navbar">
+    <div class="navbar-left">
+      <h2>👋 Welcome back!</h2>
+    </div>
+    <div class="navbar-right">
+      <span class="user-role">admin</span>
+      <img src="{{ url_for('static', filename='images/default.png') }}" alt="Profile" class="profile-pic" id="profilePic" />
+    </div>  
+  </nav>
+
+  <!-- Main Content -->
+  <div class="main-content">
+    <section class="my-courses">
+      <div class="section-header">
+        <h2>My Courses</h2>
+        <a href="{{ url_for('add_course') }}" class="add-btn"><i class="fa-solid fa-plus"></i> Add Course</a>
+      </div>
+
+      <div class="course-grid">
+        {% for course in courses %}
+        <div class="course-card">
+          <!-- Show uploaded image -->
+          {% if course.image_filename %}
+            <img src="{{ url_for('static', filename='uploads/' + course.image_filename) }}" alt="{{ course.title }}" class="course-image">
+          {% else %}
+            <img src="{{ url_for('static', filename='images/default_course.jpg') }}" alt="Default Course Image" class="course-image">
+          {% endif %}
+          
+          <!-- Action buttons -->
+          <div class="actions">
+            <a href="{{ url_for('edit_course', id=course.id) }}"><i class="fa-solid fa-pen"></i></a>
+            <a href="{{ url_for('delete_course', id=course.id) }}"><i class="fa-solid fa-trash"></i></a>
+          </div>
+
+          <!-- Course details -->
+          <div class="course-info">
+            <h3>{{ course.title }}</h3>
+            <p>{{ course.description }}</p>
+          </div>
+        </div>
+        {% else %}
+        <p class="no-course">No courses added yet.</p>
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+
+  <script>
+    document.getElementById('profilePic').addEventListener('click', function() {
+      window.location.href = "{{ url_for('profile') }}";
+    });
+  </script>
+</body>
+</html>
