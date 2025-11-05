@@ -26,43 +26,59 @@ db = SQLAlchemy(app)
 bcrypt = Bcrypt(app)
 
 # ------------------- Database Models ------------------- #
+# models part (import db earlier)
 class User(db.Model):
     __tablename__ = "users"
-
     id = db.Column(db.Integer, primary_key=True)
-    username = db.Column(db.String(50), unique=True, nullable=False)
-    name = db.Column(db.String(50))
-    email = db.Column(db.String(100), unique=True, nullable=False)
-    phone = db.Column(db.String(20))
-    country = db.Column(db.String(50))
+    username = db.Column(db.String(80), unique=True, nullable=False)
+    email = db.Column(db.String(120), unique=True, nullable=False)
     password = db.Column(db.String(200), nullable=False)
-    role = db.Column(db.String(20), nullable=False, default='student')  # admin/teacher/student
-    profile_photo = db.Column(db.String(100))
+    name = db.Column(db.String(120))
+    phone = db.Column(db.String(50))
+    country = db.Column(db.String(80))
+    role = db.Column(db.String(20), default='student')
+    profile_photo = db.Column(db.String(200), default='default.jpg')
+    created_at = db.Column(db.DateTime, default=db.func.current_timestamp())
 
+    courses = db.relationship("Course", backref="creator", lazy=True, cascade="all, delete-orphan")
+    enrollments = db.relationship("Enrollment", backref="user", lazy=True, cascade="all, delete-orphan")
 
-# Course model
 class Course(db.Model):
     __tablename__ = "courses"
-
     id = db.Column(db.Integer, primary_key=True)
-    title = db.Column(db.String(120), nullable=False)
-    description = db.Column(db.Text, nullable=True)
-    image_filename = db.Column(db.String(100), default="default_course.jpg")
+    title = db.Column(db.String(200), nullable=False)
+    description = db.Column(db.Text)
+    image_filename = db.Column(db.String(200), default='default_course.jpg')
+    password = db.Column(db.String(100), nullable=True)
     created_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     created_at = db.Column(db.DateTime, default=db.func.current_timestamp())
 
-    # ✅ Define relationship here (backref creates reverse link automatically)
-    lessons = db.relationship("Lesson", backref="course", lazy=True, cascade="all, delete")
+    sections = db.relationship("Section", backref="course", lazy=True, cascade="all, delete-orphan")
+    enrollments = db.relationship("Enrollment", backref="course", lazy=True, cascade="all, delete-orphan")
 
+class Section(db.Model):
+    __tablename__ = "sections"
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(200), nullable=False)
+    course_id = db.Column(db.Integer, db.ForeignKey("courses.id", ondelete="CASCADE"), nullable=False)
+    created_at = db.Column(db.DateTime, default=db.func.current_timestamp())
 
-# Lesson model
+    lessons = db.relationship("Lesson", backref="section", lazy=True, cascade="all, delete-orphan")
+
 class Lesson(db.Model):
     __tablename__ = "lessons"
-
     id = db.Column(db.Integer, primary_key=True)
-    title = db.Column(db.String(120), nullable=False)
-    content = db.Column(db.Text, nullable=False)
+    title = db.Column(db.String(200), nullable=False)
+    content = db.Column(db.Text)
+    section_id = db.Column(db.Integer, db.ForeignKey("sections.id", ondelete="CASCADE"), nullable=False)
+    created_at = db.Column(db.DateTime, default=db.func.current_timestamp())
+
+class Enrollment(db.Model):
+    __tablename__ = "enrollments"
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     course_id = db.Column(db.Integer, db.ForeignKey("courses.id", ondelete="CASCADE"), nullable=False)
+    created_at = db.Column(db.DateTime, default=db.func.current_timestamp())
 
 # ------------------- Create tables ------------------- #
 with app.app_context():
@@ -225,17 +241,12 @@ def logout():
 # ------------------- Teacher Dashboard ------------------- #
 @app.route("/teacher/dashboard")
 def teacher_dashboard():
-    if "username" not in session:
-        return redirect(url_for("login"))
-
+    if "username" not in session: return redirect(url_for("login"))
     user = User.query.filter_by(username=session["username"]).first()
-    if not user or user.role != "teacher":
-        return redirect(url_for("login"))
-
-    # ✅ Fetch courses from database every time
-    courses = Course.query.filter_by(created_by=user.id).all()
-
+    if not user or user.role != "teacher": return redirect(url_for("login"))
+    courses = Course.query.filter_by(created_by=user.id).order_by(Course.created_at.desc()).all()
     return render_template("teacher_dashboard.html", user=user, courses=courses)
+
 
 
 
@@ -278,24 +289,14 @@ def add_course():
 
 
 
-@app.route("/teacher/edit_course/<int:id>", methods=["GET", "POST"])
-def edit_course(id):
-    if "username" not in session:
-        return redirect(url_for("login"))
-
-    course = Course.query.get_or_404(id)
+@app.route("/teacher/course/<int:course_id>")
+def teacher_course(course_id):
+    if "username" not in session: return redirect(url_for("login"))
     user = User.query.filter_by(username=session["username"]).first()
-
-    if user.id != course.created_by:
-        return "Unauthorized", 403
-
-    if request.method == "POST":
-        course.title = request.form.get("title")
-        course.description = request.form.get("description")
-        db.session.commit()
-        return redirect(url_for("teacher_dashboard"))
-
-    return render_template("edit_course.html", course=course, user=user)
+    course = Course.query.get_or_404(course_id)
+    if course.created_by != user.id: return "Unauthorized", 403
+    sections = Section.query.filter_by(course_id=course.id).order_by(Section.id).all()
+    return render_template("teacher_course.html", user=user, course=course, sections=sections)
 
 
 
@@ -313,28 +314,62 @@ def delete_course(id):
     db.session.delete(course)
     db.session.commit()
     return redirect(url_for("teacher_dashboard"))
-
-# Add Lesson to a Course
-@app.route("/teacher/course/<int:course_id>/add_lesson", methods=["GET", "POST"])
-def add_lesson(course_id):
-    if "username" not in session:
-        return redirect(url_for("login"))
-
+@app.route("/teacher/course/<int:course_id>/add_section", methods=["POST"])
+def add_section(course_id):
+    if "username" not in session: return redirect(url_for("login"))
     user = User.query.filter_by(username=session["username"]).first()
     course = Course.query.get_or_404(course_id)
+    if course.created_by != user.id: return "Unauthorized", 403
+    title = request.form.get("title")
+    if not title: return redirect(url_for("teacher_course", course_id=course_id))
+    s = Section(title=title, course_id=course_id)
+    db.session.add(s); db.session.commit()
+    return redirect(url_for("teacher_course", course_id=course_id))
 
-    if course.created_by != user.id:
-        return "Unauthorized", 403
+# Add Lesson to a Course
+@app.route("/teacher/section/<int:section_id>/add_lesson", methods=["POST"])
+def add_lesson_to_section(section_id):
+    if "username" not in session: return redirect(url_for("login"))
+    user = User.query.filter_by(username=session["username"]).first()
+    section = Section.query.get_or_404(section_id)
+    course = section.course
+    if course.created_by != user.id: return "Unauthorized", 403
+    title = request.form.get("title"); content = request.form.get("content")
+    if not title: return redirect(url_for("teacher_course", course_id=course.id))
+    new_lesson = Lesson(title=title, content=content, section_id=section_id)
+    db.session.add(new_lesson); db.session.commit()
+    return redirect(url_for("teacher_course", course_id=course.id))
 
-    if request.method == "POST":
-        title = request.form.get("title")
-        content = request.form.get("content")
-        new_lesson = Lesson(title=title, content=content, course_id=course.id)
-        db.session.add(new_lesson)
-        db.session.commit()
-        return redirect(url_for("view_course_lessons", course_id=course.id))
+@app.route("/student/dashboard")
+def student_dashboard():
+    if "username" not in session: return redirect(url_for("login"))
+    user = User.query.filter_by(username=session["username"]).first()
+    enrolls = Enrollment.query.filter_by(user_id=user.id).all()
+    return render_template("student_dashboard.html", user=user, enrollments=enrolls)
 
-    return render_template("add_lesson.html", course=course, user=user)
+@app.route("/student/join_class", methods=["POST"])
+def join_class():
+    if "username" not in session: return redirect(url_for("login"))
+    user = User.query.filter_by(username=session["username"]).first()
+    course_id = request.form.get("course_id")
+    password = request.form.get("password")
+    if not course_id:
+        # flash("Course ID required")  
+        return redirect(url_for("student_dashboard"))
+    course = Course.query.get(course_id)
+    if not course:
+        # flash("Course not found")
+        return redirect(url_for("student_dashboard"))
+    if course.password and course.password != password:
+        # flash("Wrong password")
+        return redirect(url_for("student_dashboard"))
+    # check existing
+    exists = Enrollment.query.filter_by(user_id=user.id, course_id=course.id).first()
+    if not exists:
+        e = Enrollment(user_id=user.id, course_id=course.id)
+        db.session.add(e); db.session.commit()
+    return redirect(url_for("student_dashboard"))
+
 
 
 # View Lessons of a Course
@@ -353,6 +388,24 @@ def view_course_lessons(course_id):
     lessons = Lesson.query.filter_by(course_id=course.id).all()
     return render_template("teacher_course_lessons.html", course=course, lessons=lessons, user=user)
 
+@app.route("/teacher/edit_course/<int:id>", methods=["GET", "POST"])
+def edit_course(id):
+    if "username" not in session:
+        return redirect(url_for("login"))
+
+    course = Course.query.get_or_404(id)
+    user = User.query.filter_by(username=session["username"]).first()
+
+    if user.id != course.created_by:
+        return "Unauthorized", 403
+
+    if request.method == "POST":
+        course.title = request.form.get("title")
+        course.description = request.form.get("description")
+        db.session.commit()
+        return redirect(url_for("teacher_dashboard"))
+
+    return render_template("edit_course.html", course=course, user=user)
 
 # Edit Lesson
 @app.route("/teacher/edit_lesson/<int:lesson_id>", methods=["GET", "POST"])
