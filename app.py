@@ -209,22 +209,29 @@ def update_profile():
     db.session.commit()
     return redirect(url_for("profile"))
 
+@app.route("/upload_profile_photo", methods=["POST"])
+def upload_profile_photo():
+    if "username" not in session:
+        return redirect(url_for("home"))
+
+    user = User.query.filter_by(username=session["username"]).first()
+
+    file = request.files.get("photo")
+    if file:
+        filename = secure_filename(file.filename)
+        file.save(os.path.join(app.config["UPLOAD_FOLDER"], filename))
+        user.profile_photo = filename
+        db.session.commit()
+
+    return redirect(url_for("profile"))
+
+
 @app.route("/remove_profile_photo", methods=["POST"])
 def remove_profile_photo():
     if "username" not in session:
         return redirect(url_for("home"))
 
     user = User.query.filter_by(username=session["username"]).first()
-    if not user:
-        return redirect(url_for("home"))
-
-    # Delete current photo file if not default
-    if user.profile_photo and user.profile_photo != "default.jpg":
-        photo_path = os.path.join(app.config["UPLOAD_FOLDER"], user.profile_photo)
-        if os.path.exists(photo_path):
-            os.remove(photo_path)
-
-    # Set profile back to default
     user.profile_photo = "default.jpg"
     db.session.commit()
 
