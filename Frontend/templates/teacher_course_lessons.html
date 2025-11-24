@@ -1,69 +1,27 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{{ course.title }} - Lessons</title>
-
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; font-family: "Poppins", sans-serif; }
-    body { background: #f2f5fa; min-height: 100vh; display: flex; flex-direction: column; }
-    header { background: #007bff; color: white; padding: 20px 40px; display: flex; justify-content: space-between; align-items: center; }
-    header h1 { font-size: 24px; }
-    header .user-info { font-size: 16px; }
-    main { flex: 1; padding: 40px; }
-    h2 { font-size: 24px; margin-bottom: 20px; color: #222; }
-
-    .lesson-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 25px; }
-    .lesson-card { background: white; border-radius: 15px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); position: relative; transition: transform 0.3s ease; }
-    .lesson-card:hover { transform: translateY(-5px); box-shadow: 0 4px 15px rgba(0,0,0,0.12); }
-    .lesson-card h3 { font-size: 20px; color: #007bff; margin-bottom: 10px; }
-    .lesson-card p { font-size: 14px; color: #555; }
-
-    .icon-buttons { position: absolute; top: 10px; right: 10px; display: flex; gap: 10px; }
-    .icon-btn { background: #f1f1f1; border: none; border-radius: 6px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 18px; color: #555; transition: all 0.3s; text-decoration: none; }
-    .icon-btn:hover { background: #007bff; color: white; }
-
-    .add-lesson-btn { background: #28a745; color: white; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-size: 16px; text-decoration: none; transition: 0.3s; }
-    .add-lesson-btn:hover { background: #1e7e34; }
-
-    .no-lessons { text-align: center; font-size: 16px; color: #888; margin-top: 50px; }
-
-    footer { background: #007bff; color: white; text-align: center; padding: 10px 0; font-size: 14px; margin-top: auto; }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
 </head>
 <body>
-  <header>
-    <h1>{{ course.title }} - Lessons</h1>
-    <div class="user-info">
-      👋 Welcome, {{ user.name or user.username }}
-    </div>
-  </header>
+    {% extends "teacher_course.html" %}
 
-  <main>
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
-      <h2>Lessons</h2>
-      <a href="{{ url_for('add_lesson', course_id=course.id) }}" class="add-lesson-btn">+ Add Lesson</a>
-    </div>
+ {% block content %}
+<h1>Course: {{ course.name }}</h1>
 
-    <div class="lesson-grid">
-      {% for lesson in lessons %}
-        <div class="lesson-card">
-          <div class="icon-buttons">
-            <a href="{{ url_for('edit_lesson', lesson_id=lesson.id) }}" class="icon-btn" title="Edit">&#9998;</a>
-            <a href="{{ url_for('delete_lesson', lesson_id=lesson.id) }}" class="icon-btn" title="Delete">&#128465;</a>
-          </div>
-          <h3>{{ lesson.title }}</h3>
-          <p>{{ lesson.content[:100] }}{% if lesson.content|length > 100 %}...{% endif %}</p>
-        </div>
-      {% else %}
-        <p class="no-lessons">No lessons yet. Add your first lesson!</p>
-      {% endfor %}
-    </div>
-  </main>
+<h2>Lessons</h2>
+{% if lessons %}
+    <ul>
+        {% for lesson in lessons %}
+            <li>{{ lesson.lesson_title }} - {{ lesson.created_at }}</li>
+        {% endfor %}
+    </ul>
+{% else %}
+    <p>No lessons added yet.</p>
+{% endif %}
+{% endblock %}
 
-  <footer>
-    © 2025 Teacher Portal | CMS Project
-  </footer>
 </body>
-</html>
+</html> 

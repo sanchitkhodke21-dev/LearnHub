@@ -227,7 +227,12 @@
     </div>
     <div class="navbar-right">
       <span class="user-role">{{ user.username }}</span>
-      <img src="{{ url_for('static', filename='images/default.png') }}" alt="Profile" class="profile-pic" id="profilePic" />
+      {% set profile_img = url_for('static', filename='uploads/' ~ user.profile_photo if user.profile_photo else 'images/default.png') %}
+
+<img src="{{ profile_img }}" class="profile-pic" id="profilePic" />
+
+
+
     </div>  
   </nav>
 

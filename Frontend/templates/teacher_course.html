@@ -1,12 +1,12 @@
-<!-- Frontend/templates/teacher_course.html -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ course.title }} - Teacher Dashboard</title>
-    <!-- Bootstrap CSS CDN -->
+
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+
     <style>
         body {
             padding-top: 60px;
@@ -19,48 +19,72 @@
             box-shadow: 0 2px 6px rgba(0,0,0,0.1);
             margin-bottom: 30px;
         }
-        .section-card {
-            margin-bottom: 15px;
+        .lesson-content {
+            font-size: 14px;
+            margin-top: 8px;
+            padding-left: 10px;
         }
-        .lesson-list li {
-            padding: 5px 0;
-        }
-        .btn-add-section {
-            margin-top: 15px;
+        .lesson-content a {
+            text-decoration: none;
         }
     </style>
 </head>
+
 <body>
 <div class="container">
 
-    <!-- Back to Dashboard -->
     <a href="{{ url_for('teacher_dashboard') }}" class="btn btn-secondary mb-3">← Back to Dashboard</a>
 
-    <!-- Course Header -->
     <div class="course-header text-center">
         <h1>{{ course.title }}</h1>
         <p>{{ course.description }}</p>
     </div>
 
-    <!-- Sections -->
     <h3>Sections</h3>
+
     <div class="accordion" id="sectionsAccordion">
+
         {% for section in sections %}
-        <div class="accordion-item section-card">
+        <div class="accordion-item">
             <h2 class="accordion-header" id="heading{{ section.id }}">
-                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapse{{ section.id }}" aria-expanded="false" aria-controls="collapse{{ section.id }}">
+                <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapse{{ section.id }}">
                     {{ section.title }}
                 </button>
             </h2>
-            <div id="collapse{{ section.id }}" class="accordion-collapse collapse" aria-labelledby="heading{{ section.id }}" data-bs-parent="#sectionsAccordion">
+
+            <div id="collapse{{ section.id }}" class="accordion-collapse collapse">
                 <div class="accordion-body">
-                    <ul class="lesson-list list-group list-group-flush">
+
+                    <ul class="list-group">
+
                         {% for lesson in section.lessons %}
-                        <li class="list-group-item d-flex justify-content-between align-items-center">
-                            {{ lesson.title }}
-                            <div>
-                                <a href="{{ url_for('edit_lesson', lesson_id=lesson.id) }}" class="btn btn-sm btn-outline-primary">Edit</a>
-                                <a href="{{ url_for('delete_lesson', lesson_id=lesson.id) }}" class="btn btn-sm btn-outline-danger" onclick="return confirm('Are you sure?')">Delete</a>
+                        <li class="list-group-item">
+
+                            <div class="d-flex justify-content-between">
+                                <strong>{{ lesson.title }}</strong>
+
+                                <span>
+                                    <a href="{{ url_for('edit_lesson', lesson_id=lesson.id) }}" class="btn btn-sm btn-outline-primary">Edit</a>
+                                    <a href="{{ url_for('delete_lesson_handler', lesson_id=lesson.id) }}" class="btn btn-sm btn-outline-danger"
+                                       onclick="return confirm('Delete this lesson?')">Delete</a>
+                                </span>
+                            </div>
+
+                            <!-- Lesson Content -->
+                            <div class="lesson-content">
+                                {% if lesson.video_url %}
+                                🎥 <a href="{{ lesson.video_url }}" target="_blank">Watch Video</a><br>
+                                {% endif %}
+
+                                {% if lesson.notes %}
+                                📝 {{ lesson.notes }}<br>
+                                {% endif %}
+
+                                {% if lesson.pdf_file %}
+                                📄 <a href="{{ url_for('static', filename='uploads/lessons/' + lesson.pdf_file) }}" download>
+                                    Download PDF
+                                </a>
+                                {% endif %}
                             </div>
                         </li>
                         {% else %}
@@ -69,32 +93,47 @@
                     </ul>
 
                     <!-- Add Lesson Form -->
-                    <form action="{{ url_for('add_lesson_to_section', section_id=section.id) }}" method="POST" class="mt-3">
-                        <div class="input-group">
-                            <input type="text" name="title" class="form-control" placeholder="New lesson title" required>
-                            <input type="text" name="content" class="form-control" placeholder="Lesson content">
-                            <button class="btn btn-success" type="submit">Add Lesson</button>
-                        </div>
-                    </form>
+                    <!-- Add Lesson Form -->
+<form action="{{ url_for('add_lesson_to_section', course_id=course.id, section_id=section.id) }}" 
+      method="POST" enctype="multipart/form-data" class="mt-3 border p-3 rounded bg-light">
+
+    <h5>Add New Lesson</h5>
+
+    <div class="mb-2">
+        <label class="form-label">Lesson Title</label>
+        <input type="text" name="title" class="form-control" placeholder="Enter lesson title" required>
+    </div>
+
+    <div class="mb-2">
+        <label class="form-label">Video URL (optional)</label>
+        <input type="text" name="video_url" class="form-control" placeholder="Paste YouTube link">
+    </div>
+
+    <div class="mb-2">
+        <label class="form-label">Upload PDF (optional)</label>
+        <input type="file" name="pdf_file" class="form-control" accept="application/pdf">
+    </div>
+
+    <button type="submit" class="btn btn-success">Add Lesson</button>
+</form>
+
+
+
                 </div>
             </div>
         </div>
         {% else %}
         <p class="text-muted">No sections added yet.</p>
         {% endfor %}
+
     </div>
 
-    <!-- Add Section Form -->
-    <form action="{{ url_for('add_section', course_id=course.id) }}" method="POST" class="btn-add-section">
-        <div class="input-group">
-            <input type="text" name="title" class="form-control" placeholder="New section title" required>
-            <button class="btn btn-primary" type="submit">Add Section</button>
-        </div>
+    <form action="{{ url_for('add_section', course_id=course.id) }}" method="POST" class="mt-4 input-group">
+        <input type="text" name="title" class="form-control" placeholder="New section title" required>
+        <button class="btn btn-primary">Add Section</button>
     </form>
 
 </div>
-
-<!-- Bootstrap JS CDN -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

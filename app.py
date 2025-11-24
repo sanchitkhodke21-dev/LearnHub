@@ -3,6 +3,7 @@ from flask_sqlalchemy import SQLAlchemy
 from flask_bcrypt import Bcrypt
 from werkzeug.utils import secure_filename
 import os
+from flask import after_this_request
 
 # ------------------- Flask Setup ------------------- #
 app = Flask(
@@ -16,10 +17,26 @@ app.secret_key = "your_secret_key"
 app.config['SQLALCHEMY_DATABASE_URI'] = "postgresql+psycopg2://lmsusr:M9Ho44Rj55Jw@150.241.244.115:5432/lmsdb"
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
-# Folder to store uploaded profile photos
 UPLOAD_FOLDER = os.path.join(app.static_folder, "uploads")
-app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
+
+
+# Folder to store uploaded profile photos
+# ------------------- Upload Folders ------------------- #
+PROFILE_UPLOAD_FOLDER = os.path.join(app.static_folder, "uploads/profile")
+COURSE_UPLOAD_FOLDER = os.path.join(app.static_folder, "uploads/course_images")
+LESSON_UPLOAD_FOLDER = os.path.join(app.static_folder, "uploads/lessons")
+
+os.makedirs(PROFILE_UPLOAD_FOLDER, exist_ok=True)
+os.makedirs(COURSE_UPLOAD_FOLDER, exist_ok=True)
+if not os.path.exists(PROFILE_UPLOAD_FOLDER):
+    os.makedirs(PROFILE_UPLOAD_FOLDER)
+
+
+app.config['PROFILE_UPLOAD_FOLDER'] = PROFILE_UPLOAD_FOLDER
+app.config['COURSE_UPLOAD_FOLDER'] = COURSE_UPLOAD_FOLDER
+app.config['LESSON_UPLOAD_FOLDER'] = LESSON_UPLOAD_FOLDER
 
 # Initialize extensions
 db = SQLAlchemy(app)
@@ -69,9 +86,13 @@ class Lesson(db.Model):
     __tablename__ = "lessons"
     id = db.Column(db.Integer, primary_key=True)
     title = db.Column(db.String(200), nullable=False)
-    content = db.Column(db.Text)
+    content = db.Column(db.Text, nullable=True)   # keep if you use it
+    notes = db.Column(db.Text, nullable=True)
+    video_url = db.Column(db.String(500), nullable=True)
+    pdf_file = db.Column(db.String(300), nullable=True)
     section_id = db.Column(db.Integer, db.ForeignKey("sections.id", ondelete="CASCADE"), nullable=False)
     created_at = db.Column(db.DateTime, default=db.func.current_timestamp())
+
 
 class Enrollment(db.Model):
     __tablename__ = "enrollments"
@@ -89,7 +110,12 @@ with app.app_context():
 def home():
     return render_template("auth.html")
 
-
+@app.after_request
+def add_header(response):
+    response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
+    return response
 # ------------------- Signup ------------------- #
 @app.route("/signup", methods=["GET", "POST"])
 def signup():
@@ -217,11 +243,18 @@ def upload_profile_photo():
     user = User.query.filter_by(username=session["username"]).first()
 
     file = request.files.get("photo")
-    if file:
+
+    # If user uploads a new image
+    if file and file.filename.strip() != "":
         filename = secure_filename(file.filename)
         file.save(os.path.join(app.config["UPLOAD_FOLDER"], filename))
         user.profile_photo = filename
-        db.session.commit()
+    else:
+        # If no image uploaded & user has no previous photo → set default
+        if not user.profile_photo:
+            user.profile_photo = "default.png"
+
+    db.session.commit()
 
     return redirect(url_for("profile"))
 
@@ -334,18 +367,36 @@ def add_section(course_id):
     return redirect(url_for("teacher_course", course_id=course_id))
 
 # Add Lesson to a Course
-@app.route("/teacher/section/<int:section_id>/add_lesson", methods=["POST"])
-def add_lesson_to_section(section_id):
-    if "username" not in session: return redirect(url_for("login"))
-    user = User.query.filter_by(username=session["username"]).first()
-    section = Section.query.get_or_404(section_id)
-    course = section.course
-    if course.created_by != user.id: return "Unauthorized", 403
-    title = request.form.get("title"); content = request.form.get("content")
-    if not title: return redirect(url_for("teacher_course", course_id=course.id))
-    new_lesson = Lesson(title=title, content=content, section_id=section_id)
-    db.session.add(new_lesson); db.session.commit()
-    return redirect(url_for("teacher_course", course_id=course.id))
+@app.route("/teacher/course/<int:course_id>/section/<int:section_id>/add_lesson", methods=["POST"])
+def add_lesson_to_section(course_id, section_id):
+
+    title = request.form.get("title")
+    notes = request.form.get("notes")
+    video_url = request.form.get("video_url")
+    pdf_file = request.files.get("pdf_file")
+
+    # Handle PDF upload
+    file_name = None
+    if pdf_file and pdf_file.filename != "":
+        filename = secure_filename(pdf_file.filename)
+        file_path = os.path.join(LESSON_UPLOAD_FOLDER, filename)
+        pdf_file.save(file_path)
+        file_name = filename
+
+    # 👇 FIXED — changed name= → title=
+    new_lesson = Lesson(
+        section_id=section_id,
+        title=title,  
+        notes=notes,
+        video_url=video_url,
+        pdf_file=file_name  
+    )
+
+    db.session.add(new_lesson)
+    db.session.commit()
+
+    return redirect(url_for("teacher_course", course_id=course_id))
+
 
 @app.route("/student/dashboard")
 def student_dashboard():
@@ -392,7 +443,7 @@ def view_course_lessons(course_id):
     if user.role != "teacher" or course.created_by != user.id:
         return "Unauthorized", 403
 
-    lessons = Lesson.query.filter_by(course_id=course.id).all()
+    lessons = Lesson.query.join(Section).filter(Section.course_id == course.id).all()
     return render_template("teacher_course_lessons.html", course=course, lessons=lessons, user=user)
 
 @app.route("/teacher/edit_course/<int:id>", methods=["GET", "POST"])
@@ -422,36 +473,60 @@ def edit_lesson(lesson_id):
 
     lesson = Lesson.query.get_or_404(lesson_id)
     user = User.query.filter_by(username=session["username"]).first()
-    course = lesson.course
-
-    if course.created_by != user.id:
-        return "Unauthorized", 403
+    course = lesson.section.course
 
     if request.method == "POST":
         lesson.title = request.form.get("title")
         lesson.content = request.form.get("content")
+
         db.session.commit()
-        return redirect(url_for("view_course_lessons", course_id=course.id))
+
+        # 👇 Redirect back to the SECTION page (Image 1)
+        return redirect(url_for("teacher_course", course_id=course.id))
 
     return render_template("edit_lesson.html", lesson=lesson, course=course, user=user)
 
 
-# Delete Lesson
+
 @app.route("/teacher/delete_lesson/<int:lesson_id>")
-def delete_lesson(lesson_id):
+def delete_lesson_handler(lesson_id):
     if "username" not in session:
         return redirect(url_for("login"))
 
     lesson = Lesson.query.get_or_404(lesson_id)
     user = User.query.filter_by(username=session["username"]).first()
-    course = lesson.course
+
+    course = lesson.section.course
 
     if course.created_by != user.id:
         return "Unauthorized", 403
 
     db.session.delete(lesson)
     db.session.commit()
-    return redirect(url_for("view_course_lessons", course_id=course.id))
+
+    # Redirect back to the main course page (Image 1)
+    return redirect(url_for("teacher_course", course_id=course.id))
+
+@app.route("/edit_section/<int:section_id>/<int:course_id>", methods=["GET", "POST"])
+def edit_section(section_id, course_id):
+    section = Section.query.get_or_404(section_id)
+
+    if request.method == "POST":
+        section.title = request.form["title"]
+        db.session.commit()
+        return redirect(url_for("teacher_course", course_id=course_id))
+
+    return render_template("edit_section.html", section=section, course_id=course_id)
+
+@app.route("/course/<int:course_id>/section/<int:section_id>/delete", methods=["GET"])
+def delete_section(course_id, section_id):
+    section = Section.query.get_or_404(section_id)
+
+    db.session.delete(section)
+    db.session.commit()
+
+    return redirect(url_for("teacher_course", course_id=course_id))
+
 
 
 # ------------------- Run Server ------------------- #
