@@ -69,7 +69,9 @@
 
         <!-- Main Content -->
         <div class="col-md-10 main-content">
-            <h2 class="mb-4">Welcome, {{ user.name }}!</h2>
+           <h2 class="mb-4">Welcome, {{ current_user.name }}!</h2>
+
+
 
             <h4>Enrolled Courses</h4>
 
@@ -96,18 +98,13 @@
             <hr class="my-4">
 
             <!-- Join New Course -->
-            <h4>Join a New Class</h4>
-            <form action="{{ url_for('join_class') }}" method="POST" class="row g-2">
-                <div class="col-md-4">
-                    <input type="text" name="course_id" class="form-control" placeholder="Course ID" required>
-                </div>
-                <div class="col-md-4">
-                    <input type="text" name="password" class="form-control" placeholder="Password (if any)">
-                </div>
-                <div class="col-md-4">
-                    <button type="submit" class="btn btn-success w-100">Join Course</button>
-                </div>
-            </form>
+            <form action="{{ url_for('join_course') }}" method="POST">
+           <input type="text" name="join_code" placeholder="Enter Course Code" required>
+           <input type="password" name="password" placeholder="Enter Course Password" required>
+            <button type="submit">Join</button>
+           </form>
+
+            
         </div>
     </div>
 </div>

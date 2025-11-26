@@ -1,17 +1,31 @@
-from flask import Flask, render_template, request, redirect, url_for, session
+from flask import Flask, render_template, redirect, request, session, url_for, flash
 from flask_sqlalchemy import SQLAlchemy
 from flask_bcrypt import Bcrypt
 from werkzeug.utils import secure_filename
 import os
 from flask import after_this_request
+import random, string
+from flask_login import LoginManager, login_user, logout_user, login_required, current_user
+from flask_login import UserMixin
+from flask_login import current_user
 
-# ------------------- Flask Setup ------------------- #
+
 app = Flask(
     __name__,
     template_folder=os.path.join(os.path.dirname(__file__), "Frontend/templates"),
     static_folder=os.path.join(os.path.dirname(__file__), "Frontend/static")
 )
 app.secret_key = "your_secret_key"
+
+login_manager = LoginManager()
+login_manager.init_app(app)
+login_manager.login_view = "login"
+
+
+def generate_code():
+    return ''.join(random.choices(string.ascii_uppercase + string.digits, k=6))
+
+
 
 # PostgreSQL configuration
 app.config['SQLALCHEMY_DATABASE_URI'] = "postgresql+psycopg2://lmsusr:M9Ho44Rj55Jw@150.241.244.115:5432/lmsdb"
@@ -44,7 +58,7 @@ bcrypt = Bcrypt(app)
 
 # ------------------- Database Models ------------------- #
 # models part (import db earlier)
-class User(db.Model):
+class User(db.Model, UserMixin):
     __tablename__ = "users"
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(80), unique=True, nullable=False)
@@ -66,12 +80,14 @@ class Course(db.Model):
     title = db.Column(db.String(200), nullable=False)
     description = db.Column(db.Text)
     image_filename = db.Column(db.String(200), default='default_course.jpg')
-    password = db.Column(db.String(100), nullable=True)
     created_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     created_at = db.Column(db.DateTime, default=db.func.current_timestamp())
 
     sections = db.relationship("Section", backref="course", lazy=True, cascade="all, delete-orphan")
     enrollments = db.relationship("Enrollment", backref="course", lazy=True, cascade="all, delete-orphan")
+
+    join_code = db.Column(db.String(10), unique=True, nullable=False, default=lambda: generate_code(6))
+    join_password = db.Column(db.String(20), nullable=False, default="123456")
 
 class Section(db.Model):
     __tablename__ = "sections"
@@ -93,13 +109,17 @@ class Lesson(db.Model):
     section_id = db.Column(db.Integer, db.ForeignKey("sections.id", ondelete="CASCADE"), nullable=False)
     created_at = db.Column(db.DateTime, default=db.func.current_timestamp())
 
-
 class Enrollment(db.Model):
     __tablename__ = "enrollments"
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     course_id = db.Column(db.Integer, db.ForeignKey("courses.id", ondelete="CASCADE"), nullable=False)
     created_at = db.Column(db.DateTime, default=db.func.current_timestamp())
+
+
+@login_manager.user_loader
+def load_user(user_id):
+    return User.query.get(int(user_id))
 
 # ------------------- Create tables ------------------- #
 with app.app_context():
@@ -167,17 +187,22 @@ def signup():
 
 
 # ------------------- Login ------------------- #
-@app.route("/login", methods=["POST"])
+@app.route("/login", methods=["GET", "POST"])
 def login():
-    username = request.form["username"]
-    password = request.form["password"]
+    if request.method == "POST":
+        username = request.form["username"]
+        password = request.form["password"]
 
-    user = User.query.filter_by(username=username).first()
-    if user and bcrypt.check_password_hash(user.password, password):
-        session["username"] = username
-        return redirect(url_for("dashboard"))
-    return "Invalid username or password", 401
+        user = User.query.filter_by(username=username).first()
 
+        if user and bcrypt.check_password_hash(user.password, password):
+            login_user(user)  # <-- FIX
+            session["username"] = username  # keep if used elsewhere
+            return redirect(url_for("dashboard"))
+
+        return "Invalid username or password", 401
+
+    return render_template("login.html")
 
 # ------------------- Dashboard ------------------- #
 @app.route("/dashboard")
@@ -313,11 +338,14 @@ def add_course():
                 image_filename = filename
 
         new_course = Course(
-            title=title,
-            description=description,
-            image_filename=image_filename,
-            created_by=user.id
-        )
+    title=title,
+    description=description,
+    image_filename=image_filename,
+    created_by=user.id,
+    join_code=generate_code(),
+    join_password="123456"  # you can make dynamic later
+)
+
         db.session.add(new_course)
         db.session.commit()
 
@@ -354,6 +382,7 @@ def delete_course(id):
     db.session.delete(course)
     db.session.commit()
     return redirect(url_for("teacher_dashboard"))
+
 @app.route("/teacher/course/<int:course_id>/add_section", methods=["POST"])
 def add_section(course_id):
     if "username" not in session: return redirect(url_for("login"))
@@ -396,39 +425,11 @@ def add_lesson_to_section(course_id, section_id):
     db.session.commit()
 
     return redirect(url_for("teacher_course", course_id=course_id))
-
-
 @app.route("/student/dashboard")
+@login_required
 def student_dashboard():
-    if "username" not in session: return redirect(url_for("login"))
-    user = User.query.filter_by(username=session["username"]).first()
-    enrolls = Enrollment.query.filter_by(user_id=user.id).all()
-    return render_template("student_dashboard.html", user=user, enrollments=enrolls)
-
-@app.route("/student/join_class", methods=["POST"])
-def join_class():
-    if "username" not in session: return redirect(url_for("login"))
-    user = User.query.filter_by(username=session["username"]).first()
-    course_id = request.form.get("course_id")
-    password = request.form.get("password")
-    if not course_id:
-        # flash("Course ID required")  
-        return redirect(url_for("student_dashboard"))
-    course = Course.query.get(course_id)
-    if not course:
-        # flash("Course not found")
-        return redirect(url_for("student_dashboard"))
-    if course.password and course.password != password:
-        # flash("Wrong password")
-        return redirect(url_for("student_dashboard"))
-    # check existing
-    exists = Enrollment.query.filter_by(user_id=user.id, course_id=course.id).first()
-    if not exists:
-        e = Enrollment(user_id=user.id, course_id=course.id)
-        db.session.add(e); db.session.commit()
-    return redirect(url_for("student_dashboard"))
-
-
+    enrollments = Enrollment.query.filter_by(user_id=current_user.id).all()
+    return render_template("student_dashboard.html", enrollments=enrollments, current_user=current_user)
 
 # View Lessons of a Course
 @app.route("/teacher/course/<int:course_id>/lessons")
@@ -526,6 +527,57 @@ def delete_section(course_id, section_id):
     db.session.commit()
 
     return redirect(url_for("teacher_course", course_id=course_id))
+
+
+@app.route("/teacher/course/create", methods=["POST"])
+def create_course():
+    title = request.form.get("title")
+    password = request.form.get("password")
+
+    new_course = Course(
+        title=title,
+        password=password,
+        created_by=session["user_id"],
+        join_code=generate_code()
+    )
+
+    db.session.add(new_course)
+    db.session.commit()
+
+    flash("Course Created Successfully!", "success")
+    return redirect(url_for("teacher_dashboard"))
+
+from flask import session, flash, redirect, request
+from flask_login import login_required, current_user
+@app.route("/join_course", methods=["POST"])
+@login_required
+def join_course():
+    join_code = request.form.get("join_code")
+    course_password = request.form.get("password")
+
+    course = Course.query.filter_by(join_code=join_code).first()
+
+    if not course:
+        flash("Course not found.")
+        return redirect(url_for("student_dashboard"))
+
+    if course.join_password != course_password:
+        flash("Wrong course password.")
+        return redirect(url_for("student_dashboard"))
+
+    # Check duplicate entry
+    existing = Enrollment.query.filter_by(user_id=current_user.id, course_id=course.id).first()
+    if existing:
+        flash("You already joined this course.")
+        return redirect(url_for("student_dashboard"))
+
+    # Save enrollment to DATABASE
+    enroll = Enrollment(user_id=current_user.id, course_id=course.id)
+    db.session.add(enroll)
+    db.session.commit()
+
+    flash(f"Successfully joined {course.title}!")
+    return redirect(url_for("student_dashboard"))
 
 
 
