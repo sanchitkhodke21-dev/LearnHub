@@ -196,13 +196,19 @@ def login():
         user = User.query.filter_by(username=username).first()
 
         if user and bcrypt.check_password_hash(user.password, password):
-            login_user(user)  # <-- FIX
-            session["username"] = username  # keep if used elsewhere
-            return redirect(url_for("dashboard"))
+            login_user(user)
+            session["username"] = username
+            
+            # Role-based redirect
+            if user.role == "teacher":
+                return redirect(url_for("dashboard"))  # teacher dashboard
+            else:
+                return redirect(url_for("student_dashboard"))  # student dashboard
 
         return "Invalid username or password", 401
 
     return render_template("login.html")
+
 
 # ------------------- Dashboard ------------------- #
 @app.route("/dashboard")
