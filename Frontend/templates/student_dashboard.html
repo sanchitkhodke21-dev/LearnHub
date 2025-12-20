@@ -1,95 +1,208 @@
-<!-- Frontend/templates/student_dashboard.html -->
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Student Dashboard</title>
-    <!-- Bootstrap CSS -->
+
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+
     <style>
         body {
             background-color: #f5f6fa;
         }
+
         .sidebar {
+            position: fixed;
+            width: 220px;
             height: 100vh;
             background-color: #2f3640;
             color: #fff;
             padding: 20px;
+            overflow: hidden;
         }
+
         .sidebar a {
             color: #fff;
             display: block;
             padding: 10px 0;
             text-decoration: none;
         }
+
         .sidebar a:hover {
             color: #00a8ff;
         }
+
         .main-content {
+            margin-left: 220px;
             padding: 20px;
+            height: 100vh;
+            overflow-y: auto;
         }
+
         .course-card {
             background-color: #fff;
             border-radius: 10px;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
             padding: 15px;
             margin-bottom: 20px;
             transition: transform 0.2s;
         }
+
         .course-card:hover {
             transform: translateY(-3px);
         }
+
         .course-img {
             height: 150px;
             object-fit: cover;
             border-radius: 10px;
         }
+
         .course-title {
             font-size: 1.25rem;
             font-weight: bold;
         }
-        .progress {
-            height: 8px;
-            border-radius: 5px;
+
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(4px);
+            z-index: 99999;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-box {
+            background: #fff;
+            padding: 25px;
+            border-radius: 12px;
+            width: 350px;
+            text-align: center;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .modal-box input {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 12px;
+            border-radius: 6px;
+            border: 1px solid #ccc;
+        }
+
+        .join-btn,
+        .join-submit {
+            width: 100%;
+            padding: 10px;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .close-btn {
+            margin-top: 10px;
+            background: #dc3545;
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
         }
     </style>
 </head>
+
 <body>
+
 <div class="container-fluid">
     <div class="row">
 
         <!-- Sidebar -->
         <div class="col-md-2 sidebar d-none d-md-block">
             <h4 class="mb-4">Student Panel</h4>
+
             <a href="{{ url_for('student_dashboard') }}">Dashboard</a>
             <a href="{{ url_for('profile') }}">Profile</a>
             <a href="{{ url_for('logout') }}">Logout</a>
+
+            <hr>
+
+            <h6>Join New Course</h6>
+            <button type="button" class="join-btn" onclick="openJoinModal()">
+                + Join Course
+            </button>
         </div>
 
         <!-- Main Content -->
         <div class="col-md-10 main-content">
-           <h2 class="mb-4">Welcome, {{ current_user.name }}!</h2>
+            <h2 class="mb-4">Welcome, {{ current_user.name }}!</h2>
 
-
+            {% with messages = get_flashed_messages() %}
+              {% if messages %}
+                <div class="alert alert-info">
+                  {% for message in messages %}
+                    <div>{{ message }}</div>
+                  {% endfor %}
+                </div>
+              {% endif %}
+            {% endwith %}
 
             <h4>Enrolled Courses</h4>
 
             {% if enrollments %}
             <div class="row">
+
                 {% for enroll in enrollments %}
                 <div class="col-md-4">
+
+                    {% if enroll.course %}
+                    <!-- VALID COURSE -->
                     <div class="course-card">
-                        <img src="{{ url_for('static', filename='uploads/' ~ enroll.course.image_filename) }}" class="course-img w-100 mb-2" alt="Course Image">
-                        <div class="course-title">{{ enroll.course.title }}</div>
-                        <p>{{ enroll.course.description[:100] }}{% if enroll.course.description|length > 100 %}...{% endif %}</p>
+
+                        <img
+                          src="{{ url_for('static', filename='uploads/' ~ enroll.course.image_filename) }}"
+                          class="course-img w-100 mb-2"
+                          alt="Course Image">
+
+                        <div class="course-title">
+                            {{ enroll.course.title }}
+                        </div>
+
+                        {% if enroll.course.description %}
+                        <p>
+                            {{ enroll.course.description[:100] }}
+                            {% if enroll.course.description|length > 100 %}...{% endif %}
+                        </p>
+                        {% else %}
+                        <p class="text-muted small">No description available</p>
+                        {% endif %}
+
                         <div class="d-flex justify-content-between align-items-center mt-2">
-                            <a href="{{ url_for('view_course_lessons', course_id=enroll.course.id) }}" class="btn btn-primary btn-sm">View Course</a>
-                            <span class="text-muted small">{{ enroll.created_at.strftime('%b %d, %Y') }}</span>
+                            <a href="{{ url_for('student_view_course', course_id=enroll.course.id) }}"
+                               class="btn btn-primary btn-sm">
+                                View Course
+                            </a>
+
+                            <span class="text-muted small">
+                                {{ enroll.created_at.strftime('%b %d, %Y') }}
+                            </span>
                         </div>
                     </div>
+
+                    {% else %}
+                    <!-- DELETED COURSE -->
+                    <div class="alert alert-warning">
+                        This course is no longer available.
+                    </div>
+                    {% endif %}
+
                 </div>
                 {% endfor %}
+
             </div>
             {% else %}
             <p class="text-muted">You have not enrolled in any courses yet.</p>
@@ -97,19 +210,35 @@
 
             <hr class="my-4">
 
-            <!-- Join New Course -->
-            <form action="{{ url_for('join_course') }}" method="POST">
-           <input type="text" name="join_code" placeholder="Enter Course Code" required>
-           <input type="password" name="password" placeholder="Enter Course Password" required>
-            <button type="submit">Join</button>
-           </form>
+            <!-- Join Course Modal -->
+            <div id="joinModal" class="modal-overlay">
+                <div class="modal-box">
+                    <h4>Join New Course</h4>
 
-            
+                    <form action="{{ url_for('join_course') }}" method="POST">
+                        <input type="text" name="join_code" placeholder="Course Code" required>
+                        <input type="password" name="password" placeholder="Course Password" required>
+                        <button type="submit" class="join-submit">Join</button>
+                    </form>
+
+                    <button class="close-btn" onclick="closeJoinModal()">Close</button>
+                </div>
+            </div>
+
         </div>
     </div>
 </div>
 
-<!-- Bootstrap JS -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+    function openJoinModal() {
+        document.getElementById("joinModal").style.display = "flex";
+    }
+    function closeJoinModal() {
+        document.getElementById("joinModal").style.display = "none";
+    }
+</script>
+
 </body>
 </html>

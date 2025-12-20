@@ -1,83 +1,86 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>User Dashboard</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
 </head>
+
 <body>
   <nav class="navbar">
-  <div class="nav-right profile">
-    {% if user.profile_photo %}
-  <img src="{{ url_for('static', filename='uploads/' ~ user.profile_photo) }}" 
-       alt="Profile Photo" width="50" height="50" style="border-radius:50%;">
-{% else %}
-  <img src="{{ url_for('static', filename='pimg.png') }}" 
-       alt="Default Photo" width="50" height="50" style="border-radius:50%;">
-{% endif %}
+    <div class="nav-right profile">
+      {% if user.profile_photo %}
+      <img src="{{ url_for('static', filename='uploads/' ~ user.profile_photo) }}" alt="Profile Photo" width="50"
+        height="50" style="border-radius:50%;">
+      {% else %}
+      <img src="{{ url_for('static', filename='pimg.png') }}" alt="Default Photo" width="50" height="50"
+        style="border-radius:50%;">
+      {% endif %}
 
 
-    <span>{{ user.name }}</span>
+      <span>{{ user.name }}</span>
 
-    <span class="dropdown-toggle" onclick="toggleDropdown()">▼</span>
-  
-    <div id="dropdownMenu" class="dropdown">
-      <a href="{{ url_for('profile') }}">My Profile</a>
-      <a href="#">Settings</a>
-      <a href="#">Help</a>
-      <a href="#" onclick="logout()">Logout</a>
+      <span class="dropdown-toggle" onclick="toggleDropdown()">▼</span>
+
+      <div id="dropdownMenu" class="dropdown">
+        <a href="{{ url_for('profile') }}">My Profile</a>
+        <a href="#">Settings</a>
+        <a href="#">Help</a>
+        <a href="#" onclick="logout()">Logout</a>
+      </div>
     </div>
-  </div>
-</nav>
+  </nav>
 
   <script>
-  function toggleDropdown() {
-    document.getElementById("dropdownMenu").classList.toggle("show");
-  }
-
-  function logout() {
-    alert("Logging out...");
-    localStorage.removeItem("jwtToken");
-    window.location.href = "/";
-  }
-
-  // Close dropdown if clicked outside
-  window.onclick = function(event) {
-    if (!event.target.closest('.profile')) {
-      document.getElementById("dropdownMenu").classList.remove("show");
+    function toggleDropdown() {
+      document.getElementById("dropdownMenu").classList.toggle("show");
     }
-  };
 
-  function loadUserName() {
-    const name = localStorage.getItem("userName");
-    if (name) {
-      document.getElementById("profileName").textContent = name;
+    function logout() {
+      alert("Logging out...");
+      localStorage.removeItem("jwtToken");
+      window.location.href = "/";
     }
-  }
 
-  function loadUserImage() {
-    const image = localStorage.getItem("profileImg");
-    if (image) {
-      document.getElementById("dashboardProfileImg").src = image;
+    // Close dropdown if clicked outside
+    window.onclick = function (event) {
+      if (!event.target.closest('.profile')) {
+        document.getElementById("dropdownMenu").classList.remove("show");
+      }
+    };
+
+    function loadUserName() {
+      const name = localStorage.getItem("userName");
+      if (name) {
+        document.getElementById("profileName").textContent = name;
+      }
     }
-  }
 
-  // Update on storage change (live updates)
-  window.addEventListener("storage", function(event) {
-    if (event.key === "userName") {
+    function loadUserImage() {
+      const image = localStorage.getItem("profileImg");
+      if (image) {
+        document.getElementById("dashboardProfileImg").src = image;
+      }
+    }
+
+    // Update on storage change (live updates)
+    window.addEventListener("storage", function (event) {
+      if (event.key === "userName") {
+        loadUserName();
+      }
+      if (event.key === "profileImg") {
+        loadUserImage();
+      }
+    });
+
+    // Load on page load
+    document.addEventListener("DOMContentLoaded", () => {
       loadUserName();
-    }
-    if (event.key === "profileImg") {
       loadUserImage();
-    }
-  });
-
-  // Load on page load
-  document.addEventListener("DOMContentLoaded", () => {
-    loadUserName();
-    loadUserImage();
-  });
+    });
   </script>
 </body>
+
 </html>

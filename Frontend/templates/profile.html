@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -51,8 +52,8 @@
         }
 
         .info-row {
-            display:grid;
-            justify-content:flex-start;
+            display: grid;
+            justify-content: flex-start;
             padding: 15px 0;
             border-bottom: 1px solid #e6e6e6;
             align-items: center;
@@ -63,7 +64,7 @@
             width: 170%;
             padding: 7px 20px;
             border: 1px solid #ccc;
-           
+
         }
 
         .save-btn {
@@ -76,164 +77,171 @@
             font-size: 15px;
             color: white;
             cursor: pointer;
-          
+
         }
 
         /* ⭐⭐⭐ GLASSMORPHIC POPUP ⭐⭐⭐ */
 
-/* POPUP BACKGROUND */
-.popup-bg {
-    position: fixed;
-    width: 100%;
-    height: 100%;
-    background: rgba(0, 0, 0, 0.45);
-    backdrop-filter: blur(4px);
-    display: none;
-    justify-content: center;
-    align-items: flex-end;
-    padding-bottom: 35px;
-}
+        /* POPUP BACKGROUND */
+        .popup-bg {
+            position: fixed;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.45);
+            backdrop-filter: blur(4px);
+            display: none;
+            justify-content: center;
+            align-items: flex-end;
+            padding-bottom: 35px;
+        }
 
-/* POPUP BOX (Bottom Sheet Style) */
-.popup-box {
-    width: 18%;
-    max-width: 380px;
-    background: #383a38;
-    border-radius: 20px;
-    padding: 20px 15px;
-    animation: slideUp 0.25s ease-out;
-    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.20);
-}
+        /* POPUP BOX (Bottom Sheet Style) */
+        .popup-box {
+            width: 18%;
+            max-width: 380px;
+            background: #383a38;
+            border-radius: 20px;
+            padding: 20px 15px;
+            animation: slideUp 0.25s ease-out;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.20);
+        }
 
-/* ANIMATION */
-@keyframes slideUp {
-    from { transform: translateY(60px); opacity: 0; }
-    to   { transform: translateY(0); opacity: 1; }
-}
+        /* ANIMATION */
+        @keyframes slideUp {
+            from {
+                transform: translateY(60px);
+                opacity: 0;
+            }
 
-/* BUTTON COMMON STYLE */
-.popup-btn {
-    padding: 14px;
-    width: 100%;
-    border-radius: 12px;
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
 
-    font-size: 16px;
-    font-weight: 600;
-    margin-bottom: 12px;
-    cursor: pointer;
-    border: none;
-}
+        /* BUTTON COMMON STYLE */
+        .popup-btn {
+            padding: 14px;
+            width: 100%;
+            border-radius: 12px;
 
-/* BUTTON COLORS */
-.choose-btn {
-    background: #09ff00;
-    color: #ffffff;
-    width: 240px;
-}
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            cursor: pointer;
+            border: none;
+        }
 
-.remove-btn {
-  background: #ff0000;
-    color: rgb(255, 255, 255);
-    width: 267px;
-    height: 45px;
-}
+        /* BUTTON COLORS */
+        .choose-btn {
+            background: #09ff00;
+            color: #ffffff;
+            width: 240px;
+        }
 
-.cancel-btn {
-    background: #ffffff;
-    color: #000000;
-    width: 240px;
-    text-align: center;
-}
+        .remove-btn {
+            background: #ff0000;
+            color: rgb(255, 255, 255);
+            width: 267px;
+            height: 45px;
+        }
 
-/* Hover Effects */
-.popup-btn:hover {
-    opacity: 0.9;
-}
+        .cancel-btn {
+            background: #ffffff;
+            color: #000000;
+            width: 240px;
+            text-align: center;
+        }
 
-
+        /* Hover Effects */
+        .popup-btn:hover {
+            opacity: 0.9;
+        }
     </style>
 </head>
 
 <body>
 
-<div class="profile-card">
+    <div class="profile-card">
 
-    <!-- Profile Section -->
-    <div class="profile-header">
-        <img src="/static/uploads/{{ user.profile_photo }}" alt="Profile">
-        <div class="edit-photo-btn" onclick="openPopup()">Edit</div>
+        <!-- Profile Section -->
+        <div class="profile-header">
+            <img src="/static/uploads/{{ user.profile_photo }}" alt="Profile">
+            <div class="edit-photo-btn" onclick="openPopup()">Edit</div>
+        </div>
+
+        <!-- Update Profile Form -->
+        <form action="{{ url_for('update_profile') }}" method="POST" enctype="multipart/form-data">
+
+            <div class="info-box">
+
+                <div class="info-row">
+                    <strong>👤 Name</strong>
+                    <input type="text" name="name" value="{{ user.name }}">
+                </div>
+
+                <div class="info-row">
+                    <strong>📧 Email</strong>
+                    <input type="email" name="email" value="{{ user.email }}">
+                </div>
+
+                <div class="info-row">
+                    <strong>📞 Phone</strong>
+                    <input type="text" name="phone" value="{{ user.phone }}">
+                </div>
+
+                <div class="info-row">
+                    <strong>🌍 Location</strong>
+                    <input type="text" name="country" value="{{ user.country }}">
+                </div>
+
+            </div>
+
+            <button type="submit" class="save-btn">Save Changes</button>
+
+        </form>
+
     </div>
 
-    <!-- Update Profile Form -->
-    <form action="{{ url_for('update_profile') }}" method="POST" enctype="multipart/form-data">
+    <!-- POPUP -->
+    <!-- POPUP -->
+    <div class="popup-bg" id="popup">
 
-        <div class="info-box">
+        <div class="popup-box">
 
-            <div class="info-row">
-                <strong>👤 Name</strong>
-                <input type="text" name="name" value="{{ user.name }}">
-            </div>
+            <!-- Choose from Gallery (Green) -->
+            <form action="/upload_profile_photo" method="POST" enctype="multipart/form-data">
+                <label class="popup-btn choose-btn" style="display:block; text-align:center;">
+                    Choose from Gallery
+                    <input type="file" name="photo" accept="image/*" style="display:none;"
+                        onchange="this.form.submit()">
+                </label>
+            </form>
 
-            <div class="info-row">
-                <strong>📧 Email</strong>
-                <input type="email" name="email" value="{{ user.email }}">
-            </div>
+            <!-- Remove Photo (Red) -->
+            <form action="/remove_profile_photo" method="POST">
+                <button type="submit" class="popup-btn remove-btn">Remove Photo</button>
+            </form>
 
-            <div class="info-row">
-                <strong>📞 Phone</strong>
-                <input type="text" name="phone" value="{{ user.phone }}">
-            </div>
-
-            <div class="info-row">
-                <strong>🌍 Location</strong>
-                <input type="text" name="country" value="{{ user.country }}">
-            </div>
+            <!-- Cancel (White) -->
+            <div class="popup-btn cancel-btn" onclick="closePopup()">Cancel</div>
 
         </div>
 
-        <button type="submit" class="save-btn">Save Changes</button>
+    </div>
 
-    </form>
-
-</div>
-
-<!-- POPUP -->
-<!-- POPUP -->
-<div class="popup-bg" id="popup">
-
-    <div class="popup-box">
-
-        <!-- Choose from Gallery (Green) -->
-        <form action="/upload_profile_photo" method="POST" enctype="multipart/form-data">
-            <label class="popup-btn choose-btn" style="display:block; text-align:center;">
-                Choose from Gallery
-                <input type="file" name="photo" accept="image/*" style="display:none;" onchange="this.form.submit()">
-            </label>
-        </form>
-
-        <!-- Remove Photo (Red) -->
-        <form action="/remove_profile_photo" method="POST">
-            <button type="submit" class="popup-btn remove-btn">Remove Photo</button>
-        </form>
-
-        <!-- Cancel (White) -->
-        <div class="popup-btn cancel-btn" onclick="closePopup()">Cancel</div>
 
     </div>
 
-</div>
-
-
-</div>
-
-<script>
-function openPopup() {
-    document.getElementById("popup").style.display = "flex";
-}
-function closePopup() {
-    document.getElementById("popup").style.display = "none";
-}
-</script>
+    <script>
+        function openPopup() {
+            document.getElementById("popup").style.display = "flex";
+        }
+        function closePopup() {
+            document.getElementById("popup").style.display = "none";
+        }
+    </script>
 
 </body>
+
 </html>

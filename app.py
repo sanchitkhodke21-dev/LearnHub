@@ -56,6 +56,13 @@ app.config['LESSON_UPLOAD_FOLDER'] = LESSON_UPLOAD_FOLDER
 db = SQLAlchemy(app)
 bcrypt = Bcrypt(app)
 
+
+def generate_code(length=6):
+    return ''.join(random.choices(string.ascii_uppercase + string.digits, k=length))
+
+def generate_password(length=8):
+    return ''.join(random.choices(string.ascii_letters + string.digits, k=length))
+
 # ------------------- Database Models ------------------- #
 # models part (import db earlier)
 class User(db.Model, UserMixin):
@@ -76,18 +83,51 @@ class User(db.Model, UserMixin):
 
 class Course(db.Model):
     __tablename__ = "courses"
+
     id = db.Column(db.Integer, primary_key=True)
     title = db.Column(db.String(200), nullable=False)
     description = db.Column(db.Text)
     image_filename = db.Column(db.String(200), default='default_course.jpg')
-    created_by = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    created_at = db.Column(db.DateTime, default=db.func.current_timestamp())
 
-    sections = db.relationship("Section", backref="course", lazy=True, cascade="all, delete-orphan")
-    enrollments = db.relationship("Enrollment", backref="course", lazy=True, cascade="all, delete-orphan")
+    created_by = db.Column(
+        db.Integer,
+        db.ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False
+    )
 
-    join_code = db.Column(db.String(10), unique=True, nullable=False, default=lambda: generate_code(6))
-    join_password = db.Column(db.String(20), nullable=False, default="123456")
+    created_at = db.Column(
+        db.DateTime,
+        default=db.func.current_timestamp()
+    )
+
+    # ✅ AUTO-GENERATED (IMPORTANT)
+    join_code = db.Column(
+        db.String(10),
+        unique=True,
+        nullable=False,
+        default=generate_code
+    )
+
+    join_password = db.Column(
+        db.String(20),
+        nullable=False,
+        default=generate_password
+    )
+
+    sections = db.relationship(
+        "Section",
+        backref="course",
+        lazy=True,
+        cascade="all, delete-orphan"
+    )
+
+    enrollments = db.relationship(
+        "Enrollment",
+        backref="course",
+        lazy=True,
+        cascade="all, delete-orphan"
+    )
+
 
 class Section(db.Model):
     __tablename__ = "sections"
@@ -100,14 +140,31 @@ class Section(db.Model):
 
 class Lesson(db.Model):
     __tablename__ = "lessons"
+
     id = db.Column(db.Integer, primary_key=True)
+
     title = db.Column(db.String(200), nullable=False)
-    content = db.Column(db.Text, nullable=True)   # keep if you use it
+
+    # Optional description / notes
     notes = db.Column(db.Text, nullable=True)
-    video_url = db.Column(db.String(500), nullable=True)
+
+    # Uploaded video file (mp4)
+    video_file = db.Column(db.String(300), nullable=True)
+
+    # Uploaded PDF file
     pdf_file = db.Column(db.String(300), nullable=True)
-    section_id = db.Column(db.Integer, db.ForeignKey("sections.id", ondelete="CASCADE"), nullable=False)
-    created_at = db.Column(db.DateTime, default=db.func.current_timestamp())
+
+    section_id = db.Column(
+        db.Integer,
+        db.ForeignKey("sections.id", ondelete="CASCADE"),
+        nullable=False
+    )
+
+    created_at = db.Column(
+        db.DateTime,
+        default=db.func.current_timestamp()
+    )
+
 
 class Enrollment(db.Model):
     __tablename__ = "enrollments"
@@ -184,6 +241,11 @@ def signup():
         return redirect(url_for("dashboard"))
 
     return render_template("signup.html")
+
+
+
+
+
 
 
 # ------------------- Login ------------------- #
@@ -348,8 +410,7 @@ def add_course():
     description=description,
     image_filename=image_filename,
     created_by=user.id,
-    join_code=generate_code(),
-    join_password="123456"  # you can make dynamic later
+    
 )
 
         db.session.add(new_course)
@@ -407,30 +468,34 @@ def add_lesson_to_section(course_id, section_id):
 
     title = request.form.get("title")
     notes = request.form.get("notes")
-    video_url = request.form.get("video_url")
-    pdf_file = request.files.get("pdf_file")
 
-    # Handle PDF upload
-    file_name = None
-    if pdf_file and pdf_file.filename != "":
-        filename = secure_filename(pdf_file.filename)
-        file_path = os.path.join(LESSON_UPLOAD_FOLDER, filename)
-        pdf_file.save(file_path)
-        file_name = filename
+    # 🎥 VIDEO
+    video = request.files.get("video")
+    video_filename = None
+    if video and video.filename:
+        video_filename = secure_filename(video.filename)
+        video.save(os.path.join(app.config["LESSON_UPLOAD_FOLDER"], video_filename))
 
-    # 👇 FIXED — changed name= → title=
-    new_lesson = Lesson(
-        section_id=section_id,
-        title=title,  
+    # 📄 PDF
+    pdf = request.files.get("pdf_file")
+    pdf_filename = None
+    if pdf and pdf.filename:
+        pdf_filename = secure_filename(pdf.filename)
+        pdf.save(os.path.join(app.config["LESSON_UPLOAD_FOLDER"], pdf_filename))
+
+    lesson = Lesson(
+        title=title,
         notes=notes,
-        video_url=video_url,
-        pdf_file=file_name  
+        video_file=video_filename,
+        pdf_file=pdf_filename,
+        section_id=section_id
     )
 
-    db.session.add(new_lesson)
+    db.session.add(lesson)
     db.session.commit()
 
     return redirect(url_for("teacher_course", course_id=course_id))
+
 @app.route("/student/dashboard")
 @login_required
 def student_dashboard():
@@ -514,6 +579,30 @@ def delete_lesson_handler(lesson_id):
     # Redirect back to the main course page (Image 1)
     return redirect(url_for("teacher_course", course_id=course.id))
 
+
+@app.route("/student/course/<int:course_id>")
+@login_required
+def student_view_course(course_id):
+    course = Course.query.get_or_404(course_id)
+
+    # Ensure student is enrolled
+    enrollment = Enrollment.query.filter_by(
+        user_id=current_user.id,
+        course_id=course.id
+    ).first()
+
+    if not enrollment:
+        return "Unauthorized", 403
+
+    sections = Section.query.filter_by(course_id=course.id).all()
+
+    return render_template(
+        "student_course.html",
+        course=course,
+        sections=sections
+    )
+
+
 @app.route("/edit_section/<int:section_id>/<int:course_id>", methods=["GET", "POST"])
 def edit_section(section_id, course_id):
     section = Section.query.get_or_404(section_id)
@@ -535,23 +624,6 @@ def delete_section(course_id, section_id):
     return redirect(url_for("teacher_course", course_id=course_id))
 
 
-@app.route("/teacher/course/create", methods=["POST"])
-def create_course():
-    title = request.form.get("title")
-    password = request.form.get("password")
-
-    new_course = Course(
-        title=title,
-        password=password,
-        created_by=session["user_id"],
-        join_code=generate_code()
-    )
-
-    db.session.add(new_course)
-    db.session.commit()
-
-    flash("Course Created Successfully!", "success")
-    return redirect(url_for("teacher_dashboard"))
 
 from flask import session, flash, redirect, request
 from flask_login import login_required, current_user

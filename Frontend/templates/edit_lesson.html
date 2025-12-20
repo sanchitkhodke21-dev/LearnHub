@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -16,7 +17,7 @@
             </div>
             <div class="card-body">
                 <form method="POST">
-                    
+
                     <div class="mb-3">
                         <label class="form-label">Lesson Title</label>
                         <input type="text" name="title" class="form-control" value="{{ lesson.title }}" required>
@@ -28,7 +29,8 @@
                     </div>
 
                     <div class="d-flex justify-content-between">
-                        <a href="{{ url_for('teacher_course', course_id=course.id) }}" class="btn btn-secondary">Cancel</a>
+                        <a href="{{ url_for('teacher_course', course_id=course.id) }}"
+                            class="btn btn-secondary">Cancel</a>
                         <button type="submit" class="btn btn-success">Save Changes</button>
                     </div>
                 </form>
@@ -37,4 +39,5 @@
     </div>
 
 </body>
+
 </html>

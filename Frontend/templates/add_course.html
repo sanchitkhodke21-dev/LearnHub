@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -27,8 +28,15 @@
     }
 
     @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(20px); }
-      to   { opacity: 1; transform: translateY(0); }
+      from {
+        opacity: 0;
+        transform: translateY(20px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
     }
 
     h2 {
@@ -52,7 +60,8 @@
       font-size: 15px;
     }
 
-    input[type="text"], textarea {
+    input[type="text"],
+    textarea {
       width: 100%;
       padding: 12px;
       border-radius: 10px;
@@ -62,7 +71,8 @@
       background: #fafafa;
     }
 
-    input[type="text"]:focus, textarea:focus {
+    input[type="text"]:focus,
+    textarea:focus {
       background: #ffffff;
       border-color: #10B981;
       box-shadow: 0 0 5px rgba(16, 185, 129, 0.4);
@@ -153,8 +163,8 @@
           <p>Click to upload image</p>
         </div>
 
-        <input type="file" id="course_image" name="course_image" accept="image/*"
-               style="display:none" onchange="previewImage(event)">
+        <input type="file" id="course_image" name="course_image" accept="image/*" style="display:none"
+          onchange="previewImage(event)">
 
         <img id="preview" class="image-preview" />
       </div>
@@ -173,7 +183,7 @@
 
       if (file) {
         const reader = new FileReader();
-        reader.onload = function(e) {
+        reader.onload = function (e) {
           preview.src = e.target.result;
           preview.style.display = "block";
         };
@@ -183,4 +193,5 @@
   </script>
 
 </body>
+
 </html>
